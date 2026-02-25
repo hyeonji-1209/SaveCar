@@ -1,0 +1,143 @@
+import * as SecureStore from 'expo-secure-store';
+
+const API_URL = 'http://54.180.96.217/api';
+
+const getToken = async (): Promise<string | null> => {
+  return SecureStore.getItemAsync('token');
+};
+
+const request = async (path: string, options: RequestInit = {}) => {
+  const token = await getToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(options.headers as Record<string, string>),
+  };
+
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const res = await fetch(`${API_URL}${path}`, {
+    ...options,
+    headers,
+  });
+
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
+};
+
+// Auth
+export const register = (phone_number: string, password: string) =>
+  request('/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ phone_number, password }),
+  });
+
+export const login = (phone_number: string, password: string) =>
+  request('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ phone_number, password }),
+  });
+
+// QR
+export const createQR = (label?: string) =>
+  request('/qr/create', {
+    method: 'POST',
+    body: JSON.stringify({ label }),
+  });
+
+export const getMyQRs = () =>
+  request('/qr/mine');
+
+export const updateQRLabel = (qrId: number, label: string) =>
+  request(`/qr/${qrId}/label`, {
+    method: 'PUT',
+    body: JSON.stringify({ label }),
+  });
+
+export const regenerateQR = (qrId: number) =>
+  request(`/qr/${qrId}/regenerate`, { method: 'POST' });
+
+export const deleteQR = (qrId: number) =>
+  request(`/qr/${qrId}`, { method: 'DELETE' });
+
+// Calls
+export const getCalls = (qrId?: number) =>
+  request(qrId ? `/calls?qr_id=${qrId}` : '/calls');
+
+export const updateMemo = (callId: number, memo: string) =>
+  request(`/calls/${callId}/memo`, {
+    method: 'PUT',
+    body: JSON.stringify({ memo }),
+  });
+
+// Images
+export const uploadImages = async (callId: number, uris: string[]) => {
+  const token = await getToken();
+  const formData = new FormData();
+
+  uris.forEach((uri, i) => {
+    formData.append('images', {
+      uri,
+      name: `image_${i}.jpg`,
+      type: 'image/jpeg',
+    } as any);
+  });
+
+  const BASE = 'http://54.180.96.217/api';
+  const res = await fetch(`${BASE}/calls/${callId}/images`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: formData,
+  });
+
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Upload failed');
+  return data;
+};
+
+export const getImageUrl = (path: string) => {
+  const BASE = 'http://54.180.96.217';
+  return `${BASE}${path}`;
+};
+
+// Delete
+export const deleteMemo = (callId: number) =>
+  request(`/calls/${callId}/memo`, { method: 'DELETE' });
+
+export const deleteImage = (imageId: number) =>
+  request(`/calls/images/${imageId}`, { method: 'DELETE' });
+
+// Block
+export const blockNumber = (qrId: number, phoneNumber: string) =>
+  request('/block', {
+    method: 'POST',
+    body: JSON.stringify({ qr_id: qrId, phone_number: phoneNumber }),
+  });
+
+export const unblockNumber = (blockId: number) =>
+  request(`/block/${blockId}`, { method: 'DELETE' });
+
+export const getBlockedNumbers = (qrId?: number) =>
+  request(qrId ? `/block?qr_id=${qrId}` : '/block');
+
+// Account
+export const deleteAccount = () =>
+  request('/auth/account', { method: 'DELETE' });
+
+// Profile
+export const getProfile = () =>
+  request('/auth/profile');
+
+export const updateRetention = (months: number) =>
+  request('/auth/retention', {
+    method: 'PUT',
+    body: JSON.stringify({ months }),
+  });
+
+// Subscription
+export const getSubscriptionStatus = () =>
+  request('/subscription/status');

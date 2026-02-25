@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "QRing",
+    "slug": "qring",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/qring-logo.png",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "cover",
+      "backgroundColor": "#ffffff"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.qring.app"
+    },
+    "android": {
+      "edgeToEdgeEnabled": true,
+      "package": "com.qring.app"
+    },
+    "web": {
+      "favicon": "./assets/qring-logo.png"
+    },
+    "plugins": [
+      "expo-secure-store"
+    ]
+  }
+}

@@ -1,0 +1,126 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
+import { useAuth } from '../contexts/AuthContext';
+import { login, register } from '../services/api';
+
+export default function LoginScreen() {
+  const { signIn } = useAuth();
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [isRegister, setIsRegister] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const formatPhone = (text: string) => {
+    const nums = text.replace(/[^0-9]/g, '').slice(0, 11);
+    if (nums.length <= 3) return nums;
+    if (nums.length <= 7) return `${nums.slice(0, 3)}-${nums.slice(3)}`;
+    return `${nums.slice(0, 3)}-${nums.slice(3, 7)}-${nums.slice(7)}`;
+  };
+
+  const handleSubmit = async () => {
+    if (!phone || !password) {
+      Alert.alert('알림', '전화번호와 비밀번호를 입력해주세요.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const action = isRegister ? register : login;
+      const rawPhone = phone.replace(/-/g, '');
+      const { token } = await action(rawPhone, password);
+      await signIn(token);
+    } catch (err: any) {
+      Alert.alert('오류', err.message || '로그인에 실패했습니다.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <View style={styles.container}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <View style={styles.inner}>
+          <Text style={styles.title}>QRing</Text>
+          <Text style={styles.subtitle}>내 번호를 지키는 스마트 QR</Text>
+
+          <View style={styles.form}>
+            <Text style={styles.inputLabel}>전화번호</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="010-1234-5678"
+              placeholderTextColor="#bbb"
+              keyboardType="phone-pad"
+              value={phone}
+              onChangeText={(t) => setPhone(formatPhone(t))}
+              maxLength={13}
+            />
+
+            <Text style={styles.inputLabel}>비밀번호</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="비밀번호를 입력하세요"
+              placeholderTextColor="#bbb"
+              secureTextEntry
+              value={password}
+              onChangeText={setPassword}
+            />
+
+            <TouchableOpacity
+              style={[styles.button, loading && { opacity: 0.5 }]}
+              onPress={handleSubmit}
+              disabled={loading}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.buttonText}>
+                {loading ? '처리 중...' : isRegister ? '회원가입' : '로그인'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity onPress={() => setIsRegister(!isRegister)}>
+              <Text style={styles.switchText}>
+                {isRegister ? '이미 계정이 있으신가요? 로그인' : '계정이 없으신가요? 회원가입'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#fff' },
+  flex: { flex: 1 },
+  inner: { flex: 1, justifyContent: 'center', paddingHorizontal: 28 },
+  title: {
+    fontSize: 32, fontWeight: '800', color: '#1a1a1a', letterSpacing: -1,
+  },
+  subtitle: {
+    fontSize: 14, color: '#999', marginTop: 6, marginBottom: 40,
+  },
+  form: {},
+  inputLabel: { fontSize: 13, fontWeight: '600', color: '#555', marginBottom: 6, marginLeft: 2 },
+  input: {
+    backgroundColor: '#f7f7f8', borderRadius: 10, padding: 15, fontSize: 16, color: '#1a1a1a',
+    marginBottom: 16, borderWidth: 1, borderColor: '#eee',
+  },
+  button: {
+    backgroundColor: '#1a73e8', padding: 16, borderRadius: 10, alignItems: 'center', marginTop: 8,
+  },
+  buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  switchText: {
+    textAlign: 'center', color: '#1a73e8', marginTop: 24, fontSize: 14, fontWeight: '500',
+  },
+});
