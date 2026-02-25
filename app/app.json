@@ -18,13 +18,20 @@
     },
     "android": {
       "edgeToEdgeEnabled": true,
-      "package": "com.qring.app"
+      "package": "com.qring.app",
+      "versionCode": 3
     },
     "web": {
       "favicon": "./assets/qring-logo.png"
     },
     "plugins": [
       "expo-secure-store"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "73db5337-1468-40e8-8dd2-d8983eb12eaa"
+      }
+    },
+    "owner": "alicia1209"
   }
 }

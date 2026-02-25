@@ -17,14 +17,8 @@ import * as MediaLibrary from 'expo-media-library';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { getMyQRs, createQR, updateQRLabel, deleteQR } from '../services/api';
 import { useSubscription } from '../contexts/SubscriptionContext';
-
-interface QR {
-  id: number;
-  twilio_number: string;
-  qr_data: string;
-  label: string;
-  created_at: string;
-}
+import { COLORS, SHADOW } from '../utils/theme';
+import type { QR } from '../utils/types';
 
 export default function HomeScreen() {
   const navigation = useNavigation<any>();
@@ -288,11 +282,6 @@ export default function HomeScreen() {
     </View>
   );
 }
-
-const SHADOW = Platform.select({
-  ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 6 },
-  android: { elevation: 2 },
-}) as object;
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f5f5f5' },

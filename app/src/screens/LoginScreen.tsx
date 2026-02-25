@@ -8,6 +8,7 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  Linking,
 } from 'react-native';
 import { useAuth } from '../contexts/AuthContext';
 import { login, register } from '../services/api';
@@ -93,6 +94,15 @@ export default function LoginScreen() {
                 {isRegister ? '이미 계정이 있으신가요? 로그인' : '계정이 없으신가요? 회원가입'}
               </Text>
             </TouchableOpacity>
+
+            {!isRegister && (
+              <TouchableOpacity
+                onPress={() => Linking.openURL('mailto:cubby9739@gmail.com?subject=QRing 비밀번호 찾기&body=가입 전화번호: ')}
+                style={styles.forgotBtn}
+              >
+                <Text style={styles.forgotText}>비밀번호를 잊으셨나요?</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -123,4 +133,6 @@ const styles = StyleSheet.create({
   switchText: {
     textAlign: 'center', color: '#1a73e8', marginTop: 24, fontSize: 14, fontWeight: '500',
   },
+  forgotBtn: { marginTop: 16, alignItems: 'center' },
+  forgotText: { color: '#999', fontSize: 13 },
 });

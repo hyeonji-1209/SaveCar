@@ -47,7 +47,7 @@ export default function PrivacyPolicyScreen() {
       <Text style={styles.heading}>6. 연락처</Text>
       <Text style={styles.body}>
         개인정보 관련 문의사항은 아래로 연락해 주세요.{'\n'}
-        이메일: privacy@qring.app
+        이메일: cubby9739@gmail.com
       </Text>
 
       <Text style={styles.footer}>

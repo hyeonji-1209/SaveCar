@@ -1,40 +1,30 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { Platform } from 'react-native';
+import React, { createContext, useContext, useState, useEffect } from 'react';
 import Purchases, { CustomerInfo, PurchasesPackage } from 'react-native-purchases';
 
-const REVENUECAT_API_KEY = Platform.select({
-  ios: 'test_jSfpAOgttjGAUcUvDVunNvcAhuA',
-  android: 'test_jSfpAOgttjGAUcUvDVunNvcAhuA',
-}) as string;
-
+const REVENUECAT_API_KEY = 'goog_YxDBTcqZszLrHRdsQwifbDrQWoI';
 const ENTITLEMENT_ID = 'premium';
 
 interface SubscriptionContextType {
   isSubscribed: boolean;
   isLoading: boolean;
   currentPackage: PurchasesPackage | null;
-  packages: PurchasesPackage[];
   purchase: () => Promise<boolean>;
   restore: () => Promise<boolean>;
-  refresh: () => Promise<void>;
 }
 
 const SubscriptionContext = createContext<SubscriptionContextType>({
   isSubscribed: false,
   isLoading: true,
   currentPackage: null,
-  packages: [],
   purchase: async () => false,
   restore: async () => false,
-  refresh: async () => {},
 });
 
 export const useSubscription = () => useContext(SubscriptionContext);
 
 export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [isSubscribed, setIsSubscribed] = useState(__DEV__ ? true : false);
+  const [isSubscribed, setIsSubscribed] = useState(__DEV__);
   const [isLoading, setIsLoading] = useState(true);
-  const [packages, setPackages] = useState<PurchasesPackage[]>([]);
   const [currentPackage, setCurrentPackage] = useState<PurchasesPackage | null>(null);
 
   useEffect(() => {
@@ -58,7 +48,7 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
   };
 
-  const checkSubscription = useCallback(async () => {
+  const checkSubscription = async () => {
     try {
       const customerInfo: CustomerInfo = await Purchases.getCustomerInfo();
       const entitlement = customerInfo.entitlements.active[ENTITLEMENT_ID];
@@ -66,14 +56,12 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
     } catch (err) {
       console.error('Check subscription error:', err);
     }
-  }, []);
+  };
 
   const loadOfferings = async () => {
     try {
       const offerings = await Purchases.getOfferings();
       if (offerings.current) {
-        setPackages(offerings.current.availablePackages);
-        // 월간 구독 패키지 찾기
         const monthly = offerings.current.availablePackages.find(
           (p) => p.packageType === 'MONTHLY'
         );
@@ -113,13 +101,9 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
   };
 
-  const refresh = useCallback(async () => {
-    await checkSubscription();
-  }, [checkSubscription]);
-
   return (
     <SubscriptionContext.Provider
-      value={{ isSubscribed, isLoading, currentPackage, packages, purchase, restore, refresh }}
+      value={{ isSubscribed, isLoading, currentPackage, purchase, restore }}
     >
       {children}
     </SubscriptionContext.Provider>

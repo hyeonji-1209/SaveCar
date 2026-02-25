@@ -1,6 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 
-const API_URL = 'http://54.180.96.217/api';
+const BASE_URL = 'http://54.180.96.217';
+const API_URL = `${BASE_URL}/api`;
 
 const getToken = async (): Promise<string | null> => {
   return SecureStore.getItemAsync('token');
@@ -56,9 +57,6 @@ export const updateQRLabel = (qrId: number, label: string) =>
     body: JSON.stringify({ label }),
   });
 
-export const regenerateQR = (qrId: number) =>
-  request(`/qr/${qrId}/regenerate`, { method: 'POST' });
-
 export const deleteQR = (qrId: number) =>
   request(`/qr/${qrId}`, { method: 'DELETE' });
 
@@ -85,8 +83,7 @@ export const uploadImages = async (callId: number, uris: string[]) => {
     } as any);
   });
 
-  const BASE = 'http://54.180.96.217/api';
-  const res = await fetch(`${BASE}/calls/${callId}/images`, {
+  const res = await fetch(`${API_URL}/calls/${callId}/images`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
@@ -100,8 +97,7 @@ export const uploadImages = async (callId: number, uris: string[]) => {
 };
 
 export const getImageUrl = (path: string) => {
-  const BASE = 'http://54.180.96.217';
-  return `${BASE}${path}`;
+  return `${BASE_URL}${path}`;
 };
 
 // Delete

@@ -13,7 +13,6 @@ import {
   Modal,
   Dimensions,
   Pressable,
-  Platform,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
@@ -27,11 +26,11 @@ import {
   getImageUrl,
   blockNumber,
 } from '../services/api';
+import { SHADOW } from '../utils/theme';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 interface CallImage { id: number; url: string; }
-interface QRItem { id: number; label: string; }
 interface CallLog {
   id: number;
   caller_number: string;
@@ -331,11 +330,6 @@ export default function HistoryScreen() {
     </View>
   );
 }
-
-const SHADOW = Platform.select({
-  ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 6 },
-  android: { elevation: 2 },
-}) as object;
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f5f5f5' },

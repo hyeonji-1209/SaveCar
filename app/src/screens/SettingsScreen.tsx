@@ -6,11 +6,11 @@ import {
   TouchableOpacity,
   Alert,
   ScrollView,
-  Platform,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
 import { getSubscriptionStatus, getProfile, updateRetention, deleteAccount } from '../services/api';
+import { SHADOW } from '../utils/theme';
 
 export default function SettingsScreen() {
   const navigation = useNavigation<any>();
@@ -162,11 +162,6 @@ export default function SettingsScreen() {
     </ScrollView>
   );
 }
-
-const SHADOW = Platform.select({
-  ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 6 },
-  android: { elevation: 2 },
-}) as object;
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f5f5f5', padding: 16 },
