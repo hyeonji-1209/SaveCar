@@ -13,19 +13,35 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "com.qring.app"
+      "supportsTablet": false,
+      "bundleIdentifier": "com.qring.app",
+      "buildNumber": "1",
+      "infoPlist": {
+        "NSCameraUsageDescription": "사진 촬영을 위해 카메라 접근 권한이 필요합니다.",
+        "NSPhotoLibraryUsageDescription": "QR 코드 저장 및 사진 첨부를 위해 사진 라이브러리 접근 권한이 필요합니다.",
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true
+        }
+      }
     },
     "android": {
       "edgeToEdgeEnabled": true,
       "package": "com.qring.app",
-      "versionCode": 6
+      "versionCode": 7
     },
     "web": {
       "favicon": "./assets/qring-logo.png"
     },
     "plugins": [
       "expo-secure-store",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "QR 코드 이미지를 저장하기 위해 사진 접근 권한이 필요합니다.",
+          "savePhotosPermission": "QR 코드 이미지를 갤러리에 저장하기 위해 권한이 필요합니다.",
+          "isAccessMediaLocationEnabled": false
+        }
+      ],
       [
         "expo-build-properties",
         {

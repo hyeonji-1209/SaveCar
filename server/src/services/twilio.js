@@ -27,7 +27,7 @@ const purchaseNumber = async (countryCode = 'KR') => {
   // Purchase the number
   const purchased = await twilioClient.incomingPhoneNumbers.create({
     phoneNumber: numbers[0].phoneNumber,
-    voiceUrl: `${process.env.SERVER_URL || 'https://your-server.com'}/webhook/twilio/voice`,
+    voiceUrl: `${process.env.SERVER_URL || 'https://qring.co.kr'}/webhook/twilio/voice`,
     voiceMethod: 'POST',
   });
 

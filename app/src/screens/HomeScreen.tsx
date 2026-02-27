@@ -243,7 +243,6 @@ export default function HomeScreen() {
                 <ViewShot ref={qrShotRef} options={{ format: 'png', quality: 1 }}>
                   <View style={styles.detailQR}>
                     <QRCode value={selectedQR.qr_data} size={220} ecl="H" />
-                    <Text style={styles.shotLabel}>{selectedQR.label}</Text>
                   </View>
                 </ViewShot>
 

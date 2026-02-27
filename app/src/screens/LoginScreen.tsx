@@ -13,12 +13,13 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { login, register } from '../services/api';
 
-export default function LoginScreen() {
+export default function LoginScreen({ navigation }: any) {
   const { signIn } = useAuth();
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [isRegister, setIsRegister] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [agreed, setAgreed] = useState(false);
 
   const formatPhone = (text: string) => {
     const nums = text.replace(/[^0-9]/g, '').slice(0, 11);
@@ -30,6 +31,10 @@ export default function LoginScreen() {
   const handleSubmit = async () => {
     if (!phone || !password) {
       Alert.alert('알림', '전화번호와 비밀번호를 입력해주세요.');
+      return;
+    }
+    if (isRegister && !agreed) {
+      Alert.alert('알림', '이용약관 및 개인정보처리방침에 동의해주세요.');
       return;
     }
 
@@ -78,8 +83,29 @@ export default function LoginScreen() {
               onChangeText={setPassword}
             />
 
+            {isRegister && (
+              <TouchableOpacity
+                style={styles.agreeRow}
+                onPress={() => setAgreed(!agreed)}
+                activeOpacity={0.7}
+              >
+                <View style={[styles.checkbox, agreed && styles.checkboxChecked]}>
+                  {agreed && <Text style={styles.checkmark}>✓</Text>}
+                </View>
+                <Text style={styles.agreeText}>
+                  <Text
+                    style={styles.agreeLink}
+                    onPress={() => navigation.navigate('PrivacyPolicy')}
+                  >
+                    이용약관 및 개인정보처리방침
+                  </Text>
+                  에 동의합니다.
+                </Text>
+              </TouchableOpacity>
+            )}
+
             <TouchableOpacity
-              style={[styles.button, loading && { opacity: 0.5 }]}
+              style={[styles.button, loading && { opacity: 0.5 }, isRegister && !agreed && { opacity: 0.5 }]}
               onPress={handleSubmit}
               disabled={loading}
               activeOpacity={0.8}
@@ -135,4 +161,13 @@ const styles = StyleSheet.create({
   },
   forgotBtn: { marginTop: 16, alignItems: 'center' },
   forgotText: { color: '#999', fontSize: 13 },
+  agreeRow: { flexDirection: 'row', alignItems: 'center', marginTop: 12, marginBottom: 4 },
+  checkbox: {
+    width: 20, height: 20, borderRadius: 4, borderWidth: 1.5, borderColor: '#ccc',
+    alignItems: 'center', justifyContent: 'center', marginRight: 8,
+  },
+  checkboxChecked: { backgroundColor: '#1a73e8', borderColor: '#1a73e8' },
+  checkmark: { color: '#fff', fontSize: 13, fontWeight: '700' },
+  agreeText: { fontSize: 13, color: '#555', flex: 1 },
+  agreeLink: { color: '#1a73e8', textDecorationLine: 'underline' },
 });

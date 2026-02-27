@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 
-const BASE_URL = 'http://54.180.96.217';
+const BASE_URL = 'https://qring.co.kr';
 const API_URL = `${BASE_URL}/api`;
 
 const getToken = async (): Promise<string | null> => {
