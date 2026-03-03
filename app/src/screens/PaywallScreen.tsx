@@ -10,21 +10,52 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSubscription } from '../contexts/SubscriptionContext';
+import { createQR } from '../services/api';
 
 export default function PaywallScreen() {
-  const navigation = useNavigation();
-  const { purchase, restore, currentPackage } = useSubscription();
+  const navigation = useNavigation<any>();
+  const { purchase, restore, currentPackage, isSubscribed } = useSubscription();
   const [purchasing, setPurchasing] = useState(false);
   const [restoring, setRestoring] = useState(false);
 
-  const handlePurchase = async () => {
+  const handleCreateQROnly = async () => {
     setPurchasing(true);
     try {
-      const success = await purchase();
-      if (success) {
-        Alert.alert('구독 완료', 'QRing 프리미엄이 활성화되었습니다!', [
-          { text: '확인', onPress: () => navigation.goBack() },
-        ]);
+      const Purchases = (await import('react-native-purchases')).default;
+      const appUserId = await Purchases.getAppUserID();
+      await createQR(undefined, appUserId);
+      navigation.goBack();
+    } catch (err: any) {
+      Alert.alert('QR 생성 실패', err.message || '알 수 없는 오류');
+    } finally {
+      setPurchasing(false);
+    }
+  };
+
+  const handlePurchase = async () => {
+    if (isSubscribed) {
+      await handleCreateQROnly();
+      return;
+    }
+
+    setPurchasing(true);
+    try {
+      const result = await purchase();
+      if (result.success) {
+        try {
+          await createQR(undefined, result.appUserId);
+        } catch (err: any) {
+          Alert.alert('QR 생성 실패', err.message || '알 수 없는 오류');
+        }
+        navigation.goBack();
+      } else {
+        Alert.alert('구독 실패', '구독 처리에 실패했습니다. 이미 구독 중이라면 "구매 내역 복원"을 시도해주세요.');
+      }
+    } catch (err: any) {
+      if (err.message === 'NO_PACKAGE') {
+        Alert.alert('오류', '구독 상품을 불러올 수 없습니다. 잠시 후 다시 시도해주세요.');
+      } else {
+        Alert.alert('오류', err.message || '알 수 없는 오류가 발생했습니다.');
       }
     } finally {
       setPurchasing(false);
@@ -36,9 +67,15 @@ export default function PaywallScreen() {
     try {
       const success = await restore();
       if (success) {
-        Alert.alert('복원 완료', '구독이 복원되었습니다!', [
-          { text: '확인', onPress: () => navigation.goBack() },
-        ]);
+        try {
+          const Purchases = (await import('react-native-purchases')).default;
+          const appUserId = await Purchases.getAppUserID();
+          await createQR(undefined, appUserId);
+        } catch (err: any) {
+          // QR creation failed but subscription restored - still navigate
+          console.warn('QR creation after restore failed:', err.message);
+        }
+        navigation.goBack();
       } else {
         Alert.alert('복원 실패', '활성화된 구독을 찾을 수 없습니다.');
       }
@@ -52,14 +89,15 @@ export default function PaywallScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.content}>
-        <Text style={styles.title}>QRing</Text>
-        <Text style={styles.subtitle}>안심번호 QR 서비스</Text>
+        <Text style={styles.title}>QRing 구독</Text>
+        <Text style={styles.subtitle}>안심번호로 개인정보 걱정 없이 통화하세요</Text>
 
         <View style={styles.features}>
-          <Text style={styles.featureItem}>QR 코드 생성 및 안심번호 연결</Text>
-          <Text style={styles.featureItem}>전화 수신 시 실제 번호 비공개</Text>
-          <Text style={styles.featureItem}>통화 이력 조회 및 메모</Text>
+          <Text style={styles.featureItem}>전용 안심번호 + QR 코드</Text>
+          <Text style={styles.featureItem}>QR 스캔으로 바로 통화 연결</Text>
+          <Text style={styles.featureItem}>통화 이력 조회 및 녹음</Text>
           <Text style={styles.featureItem}>스팸 발신자 차단</Text>
+          <Text style={styles.featureItem}>부착 위치별 통화 추적</Text>
         </View>
 
         <View style={styles.priceBox}>
@@ -94,9 +132,9 @@ export default function PaywallScreen() {
         </TouchableOpacity>
 
         <Text style={styles.terms}>
-          구독은 {priceText}/월이며, 현재 기간 종료 24시간 전에{'\n'}
-          해지하지 않으면 자동 갱신됩니다.{'\n'}
-          구독 관리는 기기 설정 {'>'} 구독에서 가능합니다.
+          {priceText}/월 정기결제이며, 현재 기간 종료{'\n'}
+          24시간 전에 해지하지 않으면 자동 갱신됩니다.{'\n'}
+          결제 해지는 Play Store {'>'} 구독에서 가능합니다.
         </Text>
       </View>
     </View>

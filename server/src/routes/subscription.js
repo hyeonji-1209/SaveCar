@@ -1,7 +1,6 @@
 const express = require('express');
 const { authenticate } = require('../middlewares/auth');
 const { getPool } = require('../models/db');
-const { releaseNumber } = require('../services/twilio');
 
 const router = express.Router();
 
@@ -67,19 +66,11 @@ router.post('/webhook', async (req, res) => {
           [userId]
         );
 
-        // Deactivate QR and release Twilio number
-        const [qrs] = await pool.execute(
-          'SELECT id, twilio_number FROM qr_codes WHERE user_id = ? AND is_active = TRUE',
+        // Deactivate all QR codes
+        await pool.execute(
+          'UPDATE qr_codes SET is_active = FALSE WHERE user_id = ? AND is_active = TRUE',
           [userId]
         );
-
-        for (const qr of qrs) {
-          await releaseNumber(qr.twilio_number);
-          await pool.execute(
-            'UPDATE qr_codes SET is_active = FALSE WHERE id = ?',
-            [qr.id]
-          );
-        }
         break;
       }
     }

@@ -12,7 +12,7 @@ module.exports = async (req, res) => {
 
     // Find the QR code associated with this Twilio number
     const [qrRows] = await pool.execute(
-      `SELECT qr.id AS qr_id, u.phone_number AS owner_phone
+      `SELECT qr.id AS qr_id, qr.label, u.phone_number AS owner_phone
        FROM qr_codes qr
        JOIN users u ON qr.user_id = u.id
        WHERE qr.twilio_number = ? AND qr.is_active = TRUE`,
@@ -25,7 +25,7 @@ module.exports = async (req, res) => {
       twiml.say({ language: 'ko-KR' }, '등록되지 않은 번호입니다.');
       twiml.hangup();
     } else {
-      const { qr_id, owner_phone: encryptedPhone } = qrRows[0];
+      const { qr_id, label: qrLabel, owner_phone: encryptedPhone } = qrRows[0];
       const owner_phone = decrypt(encryptedPhone);
 
       // Check if caller is blocked
@@ -38,15 +38,26 @@ module.exports = async (req, res) => {
         console.log(`[CALL] 차단된 번호 - ${callerNumber} (QR: ${qr_id})`);
         twiml.reject({ reason: 'busy' });
       } else {
-        // Log the call
+        // Log the call with CallSid
+        const callSid = req.body.CallSid || null;
         await pool.execute(
-          'INSERT INTO call_logs (qr_id, caller_number) VALUES (?, ?)',
-          [qr_id, callerNumber]
+          'INSERT INTO call_logs (qr_id, caller_number, call_sid) VALUES (?, ?, ?)',
+          [qr_id, callerNumber, callSid]
         );
         console.log(`[CALL] 콜 로그 저장 완료 - ${callerNumber} → ${owner_phone} (QR: ${qr_id})`);
 
-        // Forward to car owner (caller ID shows the caller's real number)
-        twiml.dial({ callerId: callerNumber }, owner_phone);
+        // Recording notice
+        twiml.say({ language: 'ko-KR' }, '이 통화는 녹음됩니다.');
+
+        // Forward to car owner with recording
+        const baseUrl = process.env.BASE_URL || 'https://qring.co.kr';
+        const dial = twiml.dial({
+          callerId: callerNumber,
+          record: 'record-from-answer',
+          recordingStatusCallback: `${baseUrl}/webhook/twilio/recording`,
+          recordingStatusCallbackEvent: 'completed',
+        });
+        dial.number({ url: `${baseUrl}/api/webrtc/whisper?label=${encodeURIComponent(qrLabel)}` }, owner_phone);
       }
     }
 

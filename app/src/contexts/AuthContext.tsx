@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import * as SecureStore from 'expo-secure-store';
+import { setOnUnauthorized } from '../services/api';
 
 interface AuthContextType {
   token: string | null;
@@ -25,6 +26,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     SecureStore.getItemAsync('token').then((stored) => {
       if (stored) setToken(stored);
       setIsLoading(false);
+    });
+
+    setOnUnauthorized(() => {
+      setToken(null);
     });
   }, []);
 

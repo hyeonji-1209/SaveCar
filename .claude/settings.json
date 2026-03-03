@@ -2,7 +2,8 @@
   "permissions": {
     "allow": [
       "Bash(node -e \"console.log\\(require\\(''crypto''\\).randomBytes\\(64\\).toString\\(''hex''\\)\\)\")",
-      "Bash(npx expo start --port 8082 --tunnel)"
+      "Bash(npx expo start --port 8082 --tunnel)",
+      "Bash(npx eas-cli build --platform android --profile production --non-interactive)"
     ]
   }
 }

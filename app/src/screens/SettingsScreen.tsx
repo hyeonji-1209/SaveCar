@@ -6,35 +6,23 @@ import {
   TouchableOpacity,
   Alert,
   ScrollView,
+  Linking,
+  Platform,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
-import { getSubscriptionStatus, getProfile, updateRetention, deleteAccount } from '../services/api';
-import { SHADOW } from '../utils/theme';
+import { getSubscriptionStatus, deleteAccount } from '../services/api';
 
 export default function SettingsScreen() {
   const navigation = useNavigation<any>();
   const { signOut } = useAuth();
   const [subscription, setSubscription] = useState<any>(null);
-  const [retentionMonths, setRetentionMonths] = useState<number>(6);
 
   useEffect(() => {
     getSubscriptionStatus()
       .then((data) => setSubscription(data.subscription))
       .catch(console.error);
-    getProfile()
-      .then((data) => setRetentionMonths(data.user.retention_months))
-      .catch(console.error);
   }, []);
-
-  const handleRetentionChange = async (months: number) => {
-    try {
-      await updateRetention(months);
-      setRetentionMonths(months);
-    } catch (err) {
-      Alert.alert('오류', '보관 기간 변경에 실패했습니다.');
-    }
-  };
 
   const handleLogout = () => {
     Alert.alert('로그아웃', '정말 로그아웃 하시겠습니까?', [
@@ -67,63 +55,35 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+      <Text style={styles.sectionTitle}>결제 정보</Text>
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>구독 정보</Text>
-        <View style={styles.row}>
-          <Text style={styles.label}>상태</Text>
-          <View style={[
-            styles.statusBadge,
-            { backgroundColor: subscription?.status === 'active' ? '#ecfdf5' : '#fef2f2' }
-          ]}>
-            <Text style={{
-              fontSize: 13, fontWeight: '700',
-              color: subscription?.status === 'active' ? '#059669' : '#dc2626',
-            }}>
-              {subscription?.status === 'active' ? '구독 중' : '미구독'}
-            </Text>
-          </View>
-        </View>
         {subscription?.expires_at && (
           <View style={styles.row}>
-            <Text style={styles.label}>만료일</Text>
+            <Text style={styles.label}>다음 결제일</Text>
             <Text style={styles.value}>{new Date(subscription.expires_at).toLocaleDateString('ko-KR')}</Text>
           </View>
         )}
-        <View style={[styles.row, styles.rowLast]}>
-          <Text style={styles.label}>요금</Text>
-          <Text style={styles.value}>$1.99/월</Text>
-        </View>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>설정</Text>
-        <View style={[styles.row, styles.rowLast]}>
-          <Text style={styles.label}>번호 보관 기간</Text>
-          <View style={styles.retentionToggle}>
-            <TouchableOpacity
-              style={[styles.retentionOption, retentionMonths === 6 && styles.retentionActive]}
-              onPress={() => handleRetentionChange(6)}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.retentionText, retentionMonths === 6 && styles.retentionTextActive]}>
-                6개월
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.retentionOption, retentionMonths === 12 && styles.retentionActive]}
-              onPress={() => handleRetentionChange(12)}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.retentionText, retentionMonths === 12 && styles.retentionTextActive]}>
-                12개월
-              </Text>
-            </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.row, styles.rowLast]}
+          onPress={() => {
+            const url = Platform.OS === 'ios'
+              ? 'https://apps.apple.com/account/subscriptions'
+              : 'https://play.google.com/store/account/subscriptions';
+            Linking.openURL(url);
+          }}
+          activeOpacity={0.6}
+        >
+          <View>
+            <Text style={styles.label}>구독 해지</Text>
+            <Text style={styles.hint}>앱 삭제만으로는 구독이 해지되지 않습니다</Text>
+            <Text style={styles.hint}>플레이스토어 {'>'} 결제 및 구독에서 직접 취소해주세요</Text>
           </View>
-        </View>
+          <Text style={styles.arrow}>›</Text>
+        </TouchableOpacity>
       </View>
 
+      <Text style={styles.sectionTitle}>약관 및 정책</Text>
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>약관 및 정책</Text>
         <TouchableOpacity
           style={styles.row}
           onPress={() => navigation.navigate('Terms')}
@@ -142,8 +102,8 @@ export default function SettingsScreen() {
         </TouchableOpacity>
       </View>
 
+      <Text style={styles.sectionTitle}>앱 정보</Text>
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>앱 정보</Text>
         <View style={[styles.row, styles.rowLast]}>
           <Text style={styles.label}>버전</Text>
           <Text style={styles.value}>1.0.0</Text>
@@ -164,36 +124,31 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f5f5f5', padding: 16 },
+  container: { flex: 1, backgroundColor: '#f5f5f5', padding: 16, paddingTop: 8 },
 
-  section: { backgroundColor: '#fff', borderRadius: 12, padding: 18, marginBottom: 12, ...SHADOW },
-  sectionTitle: { fontSize: 15, fontWeight: '700', color: '#1a1a1a', marginBottom: 14 },
+  section: { backgroundColor: '#fff', borderRadius: 10, paddingHorizontal: 16, paddingVertical: 4, marginBottom: 14 },
+  sectionTitle: { fontSize: 13, fontWeight: '600', color: '#999', marginBottom: 6, marginTop: 12, marginLeft: 4 },
 
   row: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#f5f5f5',
+    paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#f0f0f0',
   },
   rowLast: { borderBottomWidth: 0 },
-  label: { fontSize: 14, color: '#888' },
-  linkLabel: { fontSize: 14, color: '#1a1a1a' },
-  arrow: { fontSize: 18, color: '#ccc', fontWeight: '300' },
-  value: { fontSize: 14, fontWeight: '600', color: '#1a1a1a' },
+  label: { fontSize: 15, color: '#333' },
+  hint: { fontSize: 11, color: '#bbb', marginTop: 2 },
+  linkLabel: { fontSize: 15, color: '#333' },
+  arrow: { fontSize: 20, color: '#d0d0d0', fontWeight: '300' },
+  value: { fontSize: 15, fontWeight: '600', color: '#1a1a1a' },
   statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 },
 
-  retentionToggle: { flexDirection: 'row', backgroundColor: '#f5f5f5', borderRadius: 8, padding: 2 },
-  retentionOption: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 6 },
-  retentionActive: { backgroundColor: '#1a73e8' },
-  retentionText: { fontSize: 13, fontWeight: '600', color: '#888' },
-  retentionTextActive: { color: '#fff' },
-
   logoutButton: {
-    backgroundColor: '#fff', borderRadius: 12, padding: 16, alignItems: 'center',
-    marginTop: 8, borderWidth: 1, borderColor: '#fee2e2', ...SHADOW,
+    backgroundColor: '#fff', borderRadius: 10, padding: 16, alignItems: 'center',
+    marginTop: 4,
   },
-  logoutText: { color: '#dc2626', fontSize: 15, fontWeight: '700' },
+  logoutText: { color: '#dc2626', fontSize: 15, fontWeight: '600' },
 
   deleteButton: {
-    padding: 16, alignItems: 'center', marginTop: 12,
+    padding: 16, alignItems: 'center', marginTop: 8,
   },
-  deleteText: { color: '#999', fontSize: 13 },
+  deleteText: { color: '#bbb', fontSize: 13 },
 });

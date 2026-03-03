@@ -13,7 +13,7 @@ const getClient = () => {
 };
 
 // Purchase a new phone number for a user's QR code
-const purchaseNumber = async (countryCode = 'KR') => {
+const purchaseNumber = async (countryCode = 'US') => {
   const twilioClient = getClient();
 
   // Search for available numbers

@@ -15,22 +15,32 @@ import QRCode from 'react-native-qrcode-svg';
 import ViewShot from 'react-native-view-shot';
 import * as MediaLibrary from 'expo-media-library';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { getMyQRs, createQR, updateQRLabel, deleteQR } from '../services/api';
+import { getMyQRs, updateQRLabel, deleteQR, createQR, updateQRStyle } from '../services/api';
 import { useSubscription } from '../contexts/SubscriptionContext';
-import { COLORS, SHADOW } from '../utils/theme';
 import type { QR } from '../utils/types';
+
+const COLOR_PRESETS = [
+  '#000000', '#444444', '#1a73e8', '#0d47a1',
+  '#dc2626', '#e91e63', '#7c3aed', '#16a34a',
+  '#ea580c', '#f59e0b', '#00796b', '#795548',
+];
 
 export default function HomeScreen() {
   const navigation = useNavigation<any>();
   const { isSubscribed } = useSubscription();
   const [qrs, setQrs] = useState<QR[]>([]);
   const [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState(false);
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [newLabel, setNewLabel] = useState('');
   const [selectedQR, setSelectedQR] = useState<QR | null>(null);
   const [showRenameModal, setShowRenameModal] = useState(false);
   const [renameText, setRenameText] = useState('');
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [addLabelText, setAddLabelText] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [editColor, setEditColor] = useState('#000000');
+  const [editCenterText, setEditCenterText] = useState('');
+  const [showCustomColor, setShowCustomColor] = useState(false);
+  const [customHex, setCustomHex] = useState('');
+  const [showCustomize, setShowCustomize] = useState(false);
   const qrShotRef = useRef<ViewShot>(null);
 
   useFocusEffect(
@@ -50,27 +60,8 @@ export default function HomeScreen() {
     }
   };
 
-  const handleCreate = async () => {
-    if (!newLabel.trim()) {
-      Alert.alert('알림', '이름을 입력해주세요.');
-      return;
-    }
-    setCreating(true);
-    try {
-      await createQR(newLabel.trim());
-      setShowAddModal(false);
-      setNewLabel('');
-      await fetchQRs();
-      Alert.alert('완료', 'QR 코드가 생성되었습니다!');
-    } catch (err: any) {
-      Alert.alert('오류', err.message || 'QR 코드 생성에 실패했습니다.');
-    } finally {
-      setCreating(false);
-    }
-  };
-
   const handleDelete = (qr: QR) => {
-    Alert.alert('QR 삭제', `"${qr.label}" QR을 삭제하시겠습니까?`, [
+    Alert.alert('부착 위치 삭제', `"${qr.label}" 위치를 삭제하시겠습니까?`, [
       { text: '취소', style: 'cancel' },
       {
         text: '삭제',
@@ -113,19 +104,75 @@ export default function HomeScreen() {
       setSelectedQR(null);
       await fetchQRs();
     } catch (err) {
-      Alert.alert('오류', '이름 변경에 실패했습니다.');
+      Alert.alert('오류', '위치 변경에 실패했습니다.');
+    }
+  };
+
+  const handleAddLocation = async () => {
+    if (!addLabelText.trim()) return;
+    setAdding(true);
+    try {
+      const Purchases = (await import('react-native-purchases')).default;
+      const appUserId = await Purchases.getAppUserID();
+      await createQR(addLabelText.trim(), appUserId);
+      setShowAddModal(false);
+      setAddLabelText('');
+      await fetchQRs();
+    } catch (err: any) {
+      Alert.alert('오류', err.message || 'QR 생성에 실패했습니다.');
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const handleFabPress = () => {
+    if (isSubscribed) {
+      setAddLabelText('');
+      setShowAddModal(true);
+    } else {
+      navigation.navigate('Paywall');
+    }
+  };
+
+  const handleSelectQR = (qr: QR) => {
+    const color = qr.qr_color || '#000000';
+    setSelectedQR(qr);
+    setEditColor(color);
+    setEditCenterText(qr.center_text || '');
+    setShowCustomize(false);
+    setShowCustomColor(false);
+    setCustomHex('');
+  };
+
+  const handleStyleSave = async (color: string, text: string) => {
+    if (!selectedQR) return;
+    try {
+      await updateQRStyle(selectedQR.id, color, text || null);
+      setSelectedQR({ ...selectedQR, qr_color: color, center_text: text || null });
+      setShowCustomize(false);
+      await fetchQRs();
+      Alert.alert('저장 완료', 'QR 스타일이 저장되었습니다.');
+    } catch (err) {
+      Alert.alert('오류', '스타일 저장에 실패했습니다.');
     }
   };
 
   const renderQRCard = ({ item }: { item: QR }) => (
-    <TouchableOpacity style={styles.qrCard} onPress={() => setSelectedQR(item)} activeOpacity={0.6}>
+    <TouchableOpacity style={styles.qrCard} onPress={() => handleSelectQR(item)} activeOpacity={0.6}>
       <View style={styles.qrCardInner}>
         <View style={styles.qrCardQrWrap}>
-          <QRCode value={item.qr_data} size={72} ecl="H" />
+          <View>
+            <QRCode value={item.qr_data} size={72} ecl="H" color={item.qr_color || '#000000'} />
+            {item.center_text ? (
+              <View style={styles.centerTextWrapSmall}>
+                <Text style={[styles.centerTextSmall, { color: item.qr_color || '#000000' }]}>{item.center_text}</Text>
+              </View>
+            ) : null}
+          </View>
         </View>
         <View style={styles.qrCardInfo}>
           <Text style={styles.qrLabel}>{item.label}</Text>
-          <Text style={styles.qrNumber}>{item.twilio_number}</Text>
+          <Text style={styles.qrNumber} numberOfLines={1}>{item.qr_data.replace('https://', '')}</Text>
         </View>
       </View>
     </TouchableOpacity>
@@ -145,12 +192,12 @@ export default function HomeScreen() {
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyTitle}>아직 QR이 없어요</Text>
           <Text style={styles.emptyDesc}>
-            QR 코드를 생성하면 가상번호가 부여됩니다.{'\n'}
+            QR 코드를 생성하면 전용 연결 링크가 부여됩니다.{'\n'}
             차량, 매장 등 어디에든 부착하세요.
           </Text>
           <TouchableOpacity
             style={styles.createButton}
-            onPress={() => isSubscribed ? setShowAddModal(true) : navigation.navigate('Paywall')}
+            onPress={() => navigation.navigate('Paywall')}
             activeOpacity={0.8}
           >
             <Text style={styles.createButtonText}>첫 QR 코드 만들기</Text>
@@ -167,57 +214,24 @@ export default function HomeScreen() {
           />
           <TouchableOpacity
             style={styles.fab}
-            onPress={() => isSubscribed ? setShowAddModal(true) : navigation.navigate('Paywall')}
+            onPress={handleFabPress}
             activeOpacity={0.8}
           >
-            <Text style={styles.fabText}>+ QR 추가</Text>
+            <Text style={styles.fabText}>+ 부착 위치 추가</Text>
           </TouchableOpacity>
         </>
       )}
-
-      {/* Add Modal */}
-      <Modal visible={showAddModal} transparent animationType="fade">
-        <View style={styles.overlay}>
-          <View style={styles.sheet}>
-            <Text style={styles.sheetTitle}>새 QR 코드</Text>
-            <TextInput
-              style={styles.sheetInput}
-              placeholder="이름 (예: 내 차, 아빠 차, 매장)"
-              placeholderTextColor="#bbb"
-              value={newLabel}
-              onChangeText={setNewLabel}
-              autoFocus
-            />
-            <View style={styles.sheetActions}>
-              <TouchableOpacity
-                style={styles.sheetCancel}
-                onPress={() => { setShowAddModal(false); setNewLabel(''); }}
-              >
-                <Text style={styles.sheetCancelText}>취소</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.sheetConfirm, creating && { opacity: 0.5 }]}
-                onPress={handleCreate}
-                disabled={creating}
-              >
-                <Text style={styles.sheetConfirmText}>
-                  {creating ? '생성 중...' : '생성'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
 
       {/* Rename Modal */}
       <Modal visible={showRenameModal} transparent animationType="fade">
         <View style={styles.overlay}>
           <View style={styles.sheet}>
-            <Text style={styles.sheetTitle}>이름 변경</Text>
+            <Text style={styles.sheetTitle}>위치 변경</Text>
             <TextInput
               style={styles.sheetInput}
               value={renameText}
               onChangeText={setRenameText}
+              placeholder="예: 앞유리, 뒷유리, 주차장"
               autoFocus
             />
             <View style={styles.sheetActions}>
@@ -232,6 +246,34 @@ export default function HomeScreen() {
         </View>
       </Modal>
 
+      {/* Add Location Modal */}
+      <Modal visible={showAddModal} transparent animationType="fade">
+        <View style={styles.overlay}>
+          <View style={styles.sheet}>
+            <Text style={styles.sheetTitle}>어디에 부착할 건가요?</Text>
+            <TextInput
+              style={styles.sheetInput}
+              value={addLabelText}
+              onChangeText={setAddLabelText}
+              placeholder="예: 앞유리, 뒷유리, 주차장"
+              autoFocus
+            />
+            <View style={styles.sheetActions}>
+              <TouchableOpacity style={styles.sheetCancel} onPress={() => setShowAddModal(false)}>
+                <Text style={styles.sheetCancelText}>취소</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.sheetConfirm, adding && { opacity: 0.6 }]}
+                onPress={handleAddLocation}
+                disabled={adding}
+              >
+                <Text style={styles.sheetConfirmText}>{adding ? '생성 중...' : '추가'}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       {/* Detail Modal */}
       <Modal visible={!!selectedQR} transparent animationType="fade">
         <View style={styles.overlay}>
@@ -240,18 +282,39 @@ export default function HomeScreen() {
               <>
                 <Text style={styles.detailLabel}>{selectedQR.label}</Text>
 
-                <ViewShot ref={qrShotRef} options={{ format: 'png', quality: 1 }}>
+                <ViewShot ref={qrShotRef} options={{ format: 'png', quality: 1, result: 'tmpfile' }}>
                   <View style={styles.detailQR}>
-                    <QRCode value={selectedQR.qr_data} size={220} ecl="H" />
+                    <QRCode value={selectedQR.qr_data} size={220} ecl="H" backgroundColor="transparent" color={editColor} />
+                    {editCenterText ? (
+                      <View style={styles.centerTextWrap}>
+                        <Text style={[styles.centerText, { color: editColor }]}>{editCenterText}</Text>
+                      </View>
+                    ) : null}
                   </View>
                 </ViewShot>
 
-                <Text style={styles.detailNumber}>{selectedQR.twilio_number}</Text>
+                <Text style={styles.detailNumber} numberOfLines={1}>{selectedQR.qr_data.replace('https://', '')}</Text>
                 <Text style={styles.detailHint}>이 QR을 인쇄해서 부착하세요</Text>
 
                 <View style={styles.detailActions}>
                   <TouchableOpacity style={styles.actionBtn} onPress={handleSaveQR}>
                     <Text style={styles.actionBtnText}>이미지 저장</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.actionBtn, showCustomize && styles.actionBtnActive]}
+                    onPress={() => {
+                      if (!showCustomize) {
+                        const color = selectedQR.qr_color || '#000000';
+                        setEditColor(color);
+                        setEditCenterText(selectedQR.center_text || '');
+                        const isPreset = COLOR_PRESETS.includes(color);
+                        setShowCustomColor(!isPreset);
+                        setCustomHex(isPreset ? '' : color.replace('#', ''));
+                      }
+                      setShowCustomize(!showCustomize);
+                    }}
+                  >
+                    <Text style={[styles.actionBtnText, showCustomize && styles.actionBtnActiveText]}>커스텀</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.actionBtn}
@@ -260,7 +323,7 @@ export default function HomeScreen() {
                       setShowRenameModal(true);
                     }}
                   >
-                    <Text style={styles.actionBtnText}>이름 변경</Text>
+                    <Text style={styles.actionBtnText}>위치 변경</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.actionBtn, styles.actionBtnDanger]}
@@ -269,6 +332,68 @@ export default function HomeScreen() {
                     <Text style={styles.actionBtnDangerText}>삭제</Text>
                   </TouchableOpacity>
                 </View>
+
+                {showCustomize && (
+                  <View style={styles.customizeSection}>
+                    <View style={styles.colorGrid}>
+                      {COLOR_PRESETS.map((c) => (
+                        <TouchableOpacity
+                          key={c}
+                          style={[styles.colorDot, { backgroundColor: c }, editColor === c && styles.colorDotActive]}
+                          onPress={() => { setEditColor(c); setShowCustomColor(false); }}
+                        />
+                      ))}
+                      <TouchableOpacity
+                        style={[styles.colorDot, styles.colorDotCustom, showCustomColor && styles.colorDotActive]}
+                        onPress={() => setShowCustomColor(!showCustomColor)}
+                      >
+                        <Text style={styles.colorDotCustomText}>+</Text>
+                      </TouchableOpacity>
+                    </View>
+                    {showCustomColor && (
+                      <View style={styles.hexRow}>
+                        <Text style={styles.hexLabel}>#</Text>
+                        <TextInput
+                          style={styles.hexInput}
+                          value={customHex}
+                          onChangeText={(t) => setCustomHex(t.replace(/[^0-9a-fA-F]/g, '').slice(0, 6))}
+                          placeholder="FF5733"
+                          placeholderTextColor="#ccc"
+                          maxLength={6}
+                          autoCapitalize="characters"
+                          returnKeyType="done"
+                          onSubmitEditing={() => {
+                            if (customHex.length === 6) setEditColor(`#${customHex}`);
+                          }}
+                        />
+                        <TouchableOpacity
+                          style={[styles.hexApply, customHex.length < 6 && { opacity: 0.4 }]}
+                          disabled={customHex.length < 6}
+                          onPress={() => {
+                            if (customHex.length === 6) setEditColor(`#${customHex}`);
+                          }}
+                        >
+                          <Text style={styles.hexApplyText}>적용</Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
+                    <TextInput
+                      style={styles.centerInput}
+                      value={editCenterText}
+                      onChangeText={(t) => setEditCenterText(t.slice(0, 4))}
+                      placeholder="중앙 텍스트 (최대 4자)"
+                      placeholderTextColor="#ccc"
+                      maxLength={4}
+                      returnKeyType="done"
+                    />
+                    <TouchableOpacity
+                      style={styles.styleSaveBtn}
+                      onPress={() => handleStyleSave(editColor, editCenterText)}
+                    >
+                      <Text style={styles.styleSaveBtnText}>저장</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
 
                 <TouchableOpacity style={styles.closeBtn} onPress={() => setSelectedQR(null)}>
                   <Text style={styles.closeBtnText}>닫기</Text>
@@ -289,7 +414,7 @@ const styles = StyleSheet.create({
 
   // Card
   qrCard: {
-    backgroundColor: '#fff', borderRadius: 12, padding: 16, marginBottom: 10, ...SHADOW,
+    backgroundColor: '#fff', borderRadius: 12, padding: 16, marginBottom: 10,
   },
   qrCardInner: { flexDirection: 'row', alignItems: 'center' },
   qrCardQrWrap: { backgroundColor: '#fafafa', borderRadius: 8, padding: 8 },
@@ -311,7 +436,6 @@ const styles = StyleSheet.create({
   fab: {
     position: 'absolute', bottom: 40, alignSelf: 'center',
     backgroundColor: '#1a73e8', paddingHorizontal: 24, paddingVertical: 13, borderRadius: 10,
-    ...SHADOW,
   },
   fabText: { color: '#fff', fontSize: 15, fontWeight: '700' },
 
@@ -334,7 +458,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff', borderRadius: 14, padding: 28, width: '90%', alignItems: 'center',
   },
   detailLabel: { fontSize: 20, fontWeight: '700', color: '#1a1a1a', marginBottom: 18 },
-  detailQR: { padding: 20, backgroundColor: '#fff', borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: '#f0f0f0' },
+  detailQR: { padding: 20, backgroundColor: 'transparent', borderRadius: 12, alignItems: 'center' },
   shotLabel: { fontSize: 14, fontWeight: '600', color: '#666', marginTop: 10, textAlign: 'center' },
   detailNumber: {
     fontSize: 14, color: '#1a73e8', marginTop: 14, fontWeight: '600',
@@ -348,6 +472,60 @@ const styles = StyleSheet.create({
   actionBtnText: { color: '#444', fontWeight: '600', fontSize: 13 },
   actionBtnDanger: { backgroundColor: '#fef2f2' },
   actionBtnDangerText: { color: '#dc2626', fontWeight: '600', fontSize: 13 },
+
+  // Center text overlay (card)
+  centerTextWrapSmall: {
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+    justifyContent: 'center', alignItems: 'center',
+  },
+  centerTextSmall: {
+    fontSize: 12, fontWeight: '900', backgroundColor: '#fff',
+    paddingHorizontal: 3, paddingVertical: 1,
+  },
+
+  // Center text overlay (detail)
+  centerTextWrap: {
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+    justifyContent: 'center', alignItems: 'center',
+  },
+  centerText: {
+    fontSize: 28, fontWeight: '900', backgroundColor: '#fff',
+    paddingHorizontal: 6, paddingVertical: 2,
+  },
+
+  // Customize section
+  customizeSection: { width: '100%', marginTop: 16, gap: 12 },
+  colorGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 },
+  colorDot: {
+    width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: 'transparent',
+  },
+  colorDotActive: { borderColor: '#1a73e8', borderWidth: 2.5 },
+  colorDotCustom: {
+    backgroundColor: '#f0f0f0', justifyContent: 'center', alignItems: 'center',
+  },
+  colorDotCustomText: { fontSize: 16, color: '#999', fontWeight: '700' },
+  hexRow: { flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'center' },
+  hexLabel: { fontSize: 16, fontWeight: '700', color: '#999' },
+  hexInput: {
+    backgroundColor: '#f7f7f8', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8,
+    fontSize: 15, color: '#1a1a1a', width: 100, textAlign: 'center',
+    borderWidth: 1, borderColor: '#eee', fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+  },
+  hexApply: {
+    backgroundColor: '#1a73e8', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8,
+  },
+  hexApplyText: { color: '#fff', fontSize: 13, fontWeight: '700' },
+  centerInput: {
+    backgroundColor: '#f7f7f8', borderRadius: 8, padding: 10, fontSize: 14,
+    color: '#1a1a1a', textAlign: 'center', borderWidth: 1, borderColor: '#eee',
+  },
+
+  actionBtnActive: { backgroundColor: '#1a73e8' },
+  actionBtnActiveText: { color: '#fff' },
+  styleSaveBtn: {
+    backgroundColor: '#1a73e8', paddingVertical: 12, borderRadius: 8, alignItems: 'center' as const,
+  },
+  styleSaveBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
 
   closeBtn: { marginTop: 16, paddingVertical: 14, paddingHorizontal: 40 },
   closeBtnText: { color: '#bbb', fontSize: 15, fontWeight: '600' },

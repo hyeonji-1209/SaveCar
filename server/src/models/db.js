@@ -28,12 +28,14 @@ const initialize = async () => {
     CREATE TABLE IF NOT EXISTS qr_codes (
       id INT AUTO_INCREMENT PRIMARY KEY,
       user_id INT NOT NULL,
-      twilio_number VARCHAR(20) NOT NULL,
+      twilio_number VARCHAR(20) DEFAULT NULL,
       qr_data VARCHAR(500) NOT NULL,
+      token VARCHAR(32) DEFAULT NULL,
       label VARCHAR(50) DEFAULT '내 차',
       is_active BOOLEAN DEFAULT TRUE,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      UNIQUE KEY unique_token (token)
     )
   `);
 
@@ -41,13 +43,37 @@ const initialize = async () => {
     CREATE TABLE IF NOT EXISTS call_logs (
       id INT AUTO_INCREMENT PRIMARY KEY,
       qr_id INT NOT NULL,
-      caller_number VARCHAR(20) NOT NULL,
+      caller_number VARCHAR(50) DEFAULT NULL,
+      caller_type ENUM('phone', 'web') DEFAULT 'phone',
+      caller_ip VARCHAR(45) DEFAULT NULL,
       location VARCHAR(255) DEFAULT NULL,
       called_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       memo TEXT DEFAULT NULL,
+      call_sid VARCHAR(64) DEFAULT NULL,
+      recording_url VARCHAR(500) DEFAULT NULL,
+      recording_duration INT DEFAULT NULL,
       FOREIGN KEY (qr_id) REFERENCES qr_codes(id) ON DELETE CASCADE
     )
   `);
+
+  // Add recording columns if they don't exist (migration for existing DBs)
+  try {
+    await pool.execute('ALTER TABLE call_logs ADD COLUMN call_sid VARCHAR(64) DEFAULT NULL');
+  } catch (e) { /* column already exists */ }
+  try {
+    await pool.execute('ALTER TABLE call_logs ADD COLUMN recording_url VARCHAR(500) DEFAULT NULL');
+  } catch (e) { /* column already exists */ }
+  try {
+    await pool.execute('ALTER TABLE call_logs ADD COLUMN recording_duration INT DEFAULT NULL');
+  } catch (e) { /* column already exists */ }
+
+  // QR customization columns
+  try {
+    await pool.execute("ALTER TABLE qr_codes ADD COLUMN qr_color VARCHAR(7) DEFAULT '#000000'");
+  } catch (e) { /* column already exists */ }
+  try {
+    await pool.execute("ALTER TABLE qr_codes ADD COLUMN center_text VARCHAR(4) DEFAULT NULL");
+  } catch (e) { /* column already exists */ }
 
   await pool.execute(`
     CREATE TABLE IF NOT EXISTS subscriptions (
@@ -76,7 +102,9 @@ const initialize = async () => {
     CREATE TABLE IF NOT EXISTS blocked_numbers (
       id INT AUTO_INCREMENT PRIMARY KEY,
       qr_id INT NOT NULL,
-      phone_number VARCHAR(20) NOT NULL,
+      phone_number VARCHAR(20) DEFAULT NULL,
+      block_type ENUM('phone', 'ip') DEFAULT 'phone',
+      ip_address VARCHAR(45) DEFAULT NULL,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (qr_id) REFERENCES qr_codes(id) ON DELETE CASCADE,
       UNIQUE KEY unique_block (qr_id, phone_number)

@@ -1,7 +1,9 @@
 export interface QR {
   id: number;
-  twilio_number: string;
   qr_data: string;
+  token: string;
   label: string;
+  qr_color: string | null;
+  center_text: string | null;
   created_at: string;
 }

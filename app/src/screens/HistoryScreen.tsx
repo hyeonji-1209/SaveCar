@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,7 @@ import {
   Pressable,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import { Audio } from 'expo-av';
 import * as ImagePicker from 'expo-image-picker';
 import {
   getCalls,
@@ -24,9 +25,10 @@ import {
   uploadImages,
   deleteImage,
   getImageUrl,
+  getRecordingUrl,
   blockNumber,
+  blockByIp,
 } from '../services/api';
-import { SHADOW } from '../utils/theme';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -34,12 +36,16 @@ interface CallImage { id: number; url: string; }
 interface CallLog {
   id: number;
   caller_number: string;
+  caller_type: 'phone' | 'web';
+  caller_ip: string | null;
   location: string | null;
   called_at: string;
   memo: string | null;
   images: CallImage[];
   qr_id: number;
   qr_label: string;
+  recording_url: string | null;
+  recording_duration: number | null;
 }
 
 export default function HistoryScreen() {
@@ -53,6 +59,46 @@ export default function HistoryScreen() {
   const [viewerVisible, setViewerVisible] = useState(false);
   const [viewerImages, setViewerImages] = useState<CallImage[]>([]);
   const [viewerIndex, setViewerIndex] = useState(0);
+  const [playingId, setPlayingId] = useState<number | null>(null);
+  const soundRef = useRef<Audio.Sound | null>(null);
+
+  const stopPlayback = async () => {
+    if (soundRef.current) {
+      await soundRef.current.stopAsync();
+      await soundRef.current.unloadAsync();
+      soundRef.current = null;
+    }
+    setPlayingId(null);
+  };
+
+  const handlePlayRecording = async (callId: number) => {
+    if (playingId === callId) {
+      await stopPlayback();
+      return;
+    }
+    await stopPlayback();
+    try {
+      const uri = await getRecordingUrl(callId);
+      const { sound } = await Audio.Sound.createAsync({ uri });
+      soundRef.current = sound;
+      setPlayingId(callId);
+      sound.setOnPlaybackStatusUpdate((status) => {
+        if (status.isLoaded && status.didJustFinish) {
+          stopPlayback();
+        }
+      });
+      await sound.playAsync();
+    } catch {
+      Alert.alert('오류', '녹음을 재생할 수 없습니다.');
+      setPlayingId(null);
+    }
+  };
+
+  const formatDuration = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}:${s.toString().padStart(2, '0')}`;
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -125,9 +171,15 @@ export default function HistoryScreen() {
   };
 
   const handleBlock = (call: CallLog) => {
+    const isWeb = call.caller_type === 'web';
+    const target = isWeb ? call.caller_ip : call.caller_number;
+    if (!target) return;
+
     Alert.alert(
       '발신자 차단',
-      `${call.caller_number}을(를) 차단하시겠습니까?\n이 번호로 걸려오는 전화가 자동으로 거부됩니다.`,
+      isWeb
+        ? `이 웹 발신자를 차단하시겠습니까?\n해당 IP에서의 연결이 거부됩니다.`
+        : `${call.caller_number}을(를) 차단하시겠습니까?\n이 번호로 걸려오는 전화가 자동으로 거부됩니다.`,
       [
         { text: '취소', style: 'cancel' },
         {
@@ -135,8 +187,12 @@ export default function HistoryScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
-              await blockNumber(call.qr_id, call.caller_number);
-              Alert.alert('완료', `${call.caller_number} 차단되었습니다.`);
+              if (isWeb) {
+                await blockByIp(call.qr_id, target);
+              } else {
+                await blockNumber(call.qr_id, target);
+              }
+              Alert.alert('완료', '차단되었습니다.');
             } catch {
               Alert.alert('오류', '차단에 실패했습니다.');
             }
@@ -181,20 +237,41 @@ export default function HistoryScreen() {
   };
 
   const handleFilterChange = (qrId: number | null) => {
-    setSelectedQrId(qrId); setLoading(true); fetchCalls(qrId);
+    setSelectedQrId(qrId); fetchCalls(qrId);
   };
 
   const renderItem = ({ item }: { item: CallLog }) => (
     <View style={styles.card}>
       <View style={styles.cardHeader}>
-        <View>
-          <Text style={styles.callerNumber}>{item.caller_number}</Text>
+        <View style={styles.callerRow}>
+          <Text style={styles.callerNumber}>
+            {item.caller_type === 'web'
+              ? (item.caller_number.startsWith('웹 발신') ? item.caller_number : '웹 발신')
+              : item.caller_number}
+          </Text>
           {item.qr_label && <Text style={styles.qrTag}>{item.qr_label}</Text>}
         </View>
         <Text style={styles.date}>{formatDate(item.called_at)}</Text>
       </View>
 
       {item.location && <Text style={styles.location}>{item.location}</Text>}
+
+      {item.recording_url && (
+        <TouchableOpacity
+          style={[styles.recordingBtn, playingId === item.id && styles.recordingBtnActive]}
+          onPress={() => handlePlayRecording(item.id)}
+          activeOpacity={0.7}
+        >
+          <Text style={[styles.recordingBtnText, playingId === item.id && styles.recordingBtnTextActive]}>
+            {playingId === item.id ? '정지' : '녹음 듣기'}
+          </Text>
+          {item.recording_duration != null && (
+            <Text style={[styles.recordingDuration, playingId === item.id && styles.recordingDurationActive]}>
+              {formatDuration(item.recording_duration)}
+            </Text>
+          )}
+        </TouchableOpacity>
+      )}
 
       {item.images && item.images.length > 0 && (
         <ScrollView horizontal style={styles.imageScroll} showsHorizontalScrollIndicator={false}>
@@ -334,33 +411,43 @@ export default function HistoryScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f5f5f5' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  list: { padding: 16 },
+  list: { padding: 16, paddingTop: 12 },
 
-  card: { backgroundColor: '#fff', borderRadius: 12, padding: 16, marginBottom: 10, ...SHADOW },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 },
+  card: { backgroundColor: '#fff', borderRadius: 10, padding: 16, marginBottom: 12 },
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 },
+  callerRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
   callerNumber: { fontSize: 16, fontWeight: '700', color: '#1a1a1a' },
   qrTag: {
-    fontSize: 11, color: '#1a73e8', fontWeight: '600', marginTop: 3,
-    backgroundColor: '#e8f0fe', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden',
-    alignSelf: 'flex-start',
+    fontSize: 11, color: '#1a73e8', fontWeight: '600',
+    backgroundColor: '#e8f0fe', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4, overflow: 'hidden',
   },
-  date: { fontSize: 12, color: '#bbb' },
+  date: { fontSize: 12, color: '#c0c0c0', marginTop: 2 },
   location: { fontSize: 13, color: '#888', marginBottom: 6 },
 
-  imageScroll: { marginVertical: 8 },
-  thumbnail: { width: 68, height: 68, borderRadius: 8, marginRight: 6 },
+  recordingBtn: {
+    flexDirection: 'row', alignItems: 'center', backgroundColor: '#f0f7ff',
+    paddingVertical: 10, paddingHorizontal: 14, borderRadius: 8, marginTop: 10, gap: 8,
+  },
+  recordingBtnActive: { backgroundColor: '#1a73e8' },
+  recordingBtnText: { fontSize: 13, fontWeight: '600', color: '#1a73e8' },
+  recordingBtnTextActive: { color: '#fff' },
+  recordingDuration: { fontSize: 12, color: '#999' },
+  recordingDurationActive: { color: 'rgba(255,255,255,0.7)' },
 
-  inlineActions: { flexDirection: 'row', gap: 6, marginTop: 6 },
-  inlineBtn: { backgroundColor: '#f5f5f5', paddingVertical: 6, paddingHorizontal: 12, borderRadius: 6 },
+  imageScroll: { marginTop: 10, marginBottom: 4 },
+  thumbnail: { width: 64, height: 64, borderRadius: 8, marginRight: 6 },
+
+  inlineActions: { flexDirection: 'row', gap: 6, marginTop: 10, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#f0f0f0' },
+  inlineBtn: { backgroundColor: '#f7f7f8', paddingVertical: 7, paddingHorizontal: 14, borderRadius: 8 },
   inlineBtnText: { fontSize: 13, color: '#1a73e8', fontWeight: '600' },
-  inlineBtnDanger: { backgroundColor: '#fef2f2', paddingVertical: 6, paddingHorizontal: 12, borderRadius: 6 },
+  inlineBtnDanger: { backgroundColor: '#fef2f2', paddingVertical: 7, paddingHorizontal: 14, borderRadius: 8 },
   inlineBtnDangerText: { fontSize: 13, color: '#dc2626', fontWeight: '600' },
 
   memoBox: {
-    backgroundColor: '#f7f7f8', padding: 12, borderRadius: 8, marginTop: 8,
+    backgroundColor: '#f7f7f8', padding: 12, borderRadius: 8, marginTop: 10,
   },
   memoText: { fontSize: 14, color: '#444', lineHeight: 20 },
-  memoEdit: { marginTop: 8 },
+  memoEdit: { marginTop: 10 },
   memoInput: {
     backgroundColor: '#f7f7f8', borderRadius: 8, padding: 12, fontSize: 14, color: '#333',
     minHeight: 56, borderWidth: 1, borderColor: '#eee', textAlignVertical: 'top',
@@ -373,8 +460,8 @@ const styles = StyleSheet.create({
 
   emptyText: { fontSize: 15, color: '#bbb' },
 
-  filterBar: { flexGrow: 0, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#eee' },
-  filterTab: { paddingHorizontal: 16, paddingVertical: 7, borderRadius: 6, backgroundColor: '#f0f0f0', marginRight: 8 },
+  filterBar: { flexGrow: 0, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: '#fff', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#e8e8e8' },
+  filterTab: { paddingHorizontal: 16, paddingVertical: 7, borderRadius: 8, backgroundColor: '#f2f2f7', marginRight: 8 },
   filterTabActive: { backgroundColor: '#1a73e8' },
   filterTabText: { fontSize: 13, color: '#888', fontWeight: '500' },
   filterTabTextActive: { color: '#fff', fontWeight: '700' },

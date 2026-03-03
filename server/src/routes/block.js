@@ -11,7 +11,7 @@ router.get('/', authenticate, async (req, res) => {
     const qrId = req.query.qr_id;
 
     let query = `
-      SELECT bn.id, bn.phone_number, bn.qr_id, bn.created_at
+      SELECT bn.id, bn.phone_number, bn.block_type, bn.ip_address, bn.qr_id, bn.created_at
       FROM blocked_numbers bn
       JOIN qr_codes qr ON bn.qr_id = qr.id
       WHERE qr.user_id = ?`;
@@ -32,10 +32,10 @@ router.get('/', authenticate, async (req, res) => {
   }
 });
 
-// POST /api/block - Block a number
+// POST /api/block - Block a number or IP
 router.post('/', authenticate, async (req, res) => {
   try {
-    const { qr_id, phone_number } = req.body;
+    const { qr_id, phone_number, ip_address, block_type } = req.body;
     const pool = getPool();
 
     // Verify QR belongs to user
@@ -47,10 +47,19 @@ router.post('/', authenticate, async (req, res) => {
       return res.status(404).json({ error: 'QR not found' });
     }
 
-    await pool.execute(
-      'INSERT IGNORE INTO blocked_numbers (qr_id, phone_number) VALUES (?, ?)',
-      [qr_id, phone_number]
-    );
+    if (block_type === 'ip' && ip_address) {
+      await pool.execute(
+        'INSERT IGNORE INTO blocked_numbers (qr_id, block_type, ip_address) VALUES (?, ?, ?)',
+        [qr_id, 'ip', ip_address]
+      );
+    } else if (phone_number) {
+      await pool.execute(
+        'INSERT IGNORE INTO blocked_numbers (qr_id, phone_number) VALUES (?, ?)',
+        [qr_id, phone_number]
+      );
+    } else {
+      return res.status(400).json({ error: 'phone_number or ip_address required' });
+    }
 
     res.status(201).json({ success: true });
   } catch (err) {

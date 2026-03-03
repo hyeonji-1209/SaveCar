@@ -21,7 +21,7 @@ router.get('/', authenticate, async (req, res) => {
     const pool = getPool();
     const qrId = req.query.qr_id;
 
-    let query = `SELECT cl.id, cl.caller_number, cl.location, cl.called_at, cl.memo, cl.qr_id, qr.label AS qr_label
+    let query = `SELECT cl.id, cl.caller_number, cl.caller_type, cl.caller_ip, cl.location, cl.called_at, cl.memo, cl.qr_id, qr.label AS qr_label, cl.recording_url, cl.recording_duration
        FROM call_logs cl
        JOIN qr_codes qr ON cl.qr_id = qr.id
        WHERE qr.user_id = ? AND qr.is_active = TRUE`;
@@ -173,6 +173,45 @@ router.delete('/images/:imageId', authenticate, async (req, res) => {
     res.json({ success: true });
   } catch (err) {
     console.error('Image delete error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// GET /api/calls/:id/recording - Proxy recording audio from Twilio
+router.get('/:id/recording', authenticate, async (req, res) => {
+  try {
+    const pool = getPool();
+    const [rows] = await pool.execute(
+      `SELECT cl.recording_url FROM call_logs cl
+       JOIN qr_codes qr ON cl.qr_id = qr.id
+       WHERE cl.id = ? AND qr.user_id = ?`,
+      [req.params.id, req.userId]
+    );
+
+    if (rows.length === 0 || !rows[0].recording_url) {
+      return res.status(404).json({ error: 'Recording not found' });
+    }
+
+    // Proxy the audio from Twilio
+    const twilioUrl = rows[0].recording_url;
+    const response = await fetch(twilioUrl, {
+      headers: {
+        Authorization: 'Basic ' + Buffer.from(
+          `${process.env.TWILIO_ACCOUNT_SID}:${process.env.TWILIO_AUTH_TOKEN}`
+        ).toString('base64'),
+      },
+    });
+
+    if (!response.ok) {
+      return res.status(502).json({ error: 'Failed to fetch recording' });
+    }
+
+    res.set('Content-Type', response.headers.get('content-type') || 'audio/mpeg');
+    res.set('Cache-Control', 'private, max-age=3600');
+    const buffer = await response.arrayBuffer();
+    res.send(Buffer.from(buffer));
+  } catch (err) {
+    console.error('Recording proxy error:', err);
     res.status(500).json({ error: 'Internal server error' });
   }
 });

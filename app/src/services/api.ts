@@ -3,6 +3,12 @@ import * as SecureStore from 'expo-secure-store';
 const BASE_URL = 'https://qring.co.kr';
 const API_URL = `${BASE_URL}/api`;
 
+let onUnauthorized: (() => void) | null = null;
+
+export const setOnUnauthorized = (callback: () => void) => {
+  onUnauthorized = callback;
+};
+
 const getToken = async (): Promise<string | null> => {
   return SecureStore.getItemAsync('token');
 };
@@ -24,6 +30,10 @@ const request = async (path: string, options: RequestInit = {}) => {
   });
 
   const data = await res.json();
+  if (res.status === 401 && !path.startsWith('/auth/')) {
+    await SecureStore.deleteItemAsync('token');
+    onUnauthorized?.();
+  }
   if (!res.ok) throw new Error(data.error || 'Request failed');
   return data;
 };
@@ -42,10 +52,10 @@ export const login = (phone_number: string, password: string) =>
   });
 
 // QR
-export const createQR = (label?: string) =>
+export const createQR = (label?: string, rc_user_id?: string) =>
   request('/qr/create', {
     method: 'POST',
-    body: JSON.stringify({ label }),
+    body: JSON.stringify({ label, rc_user_id }),
   });
 
 export const getMyQRs = () =>
@@ -59,6 +69,12 @@ export const updateQRLabel = (qrId: number, label: string) =>
 
 export const deleteQR = (qrId: number) =>
   request(`/qr/${qrId}`, { method: 'DELETE' });
+
+export const updateQRStyle = (qrId: number, qr_color: string, center_text: string | null) =>
+  request(`/qr/${qrId}/style`, {
+    method: 'PUT',
+    body: JSON.stringify({ qr_color, center_text }),
+  });
 
 // Calls
 export const getCalls = (qrId?: number) =>
@@ -114,6 +130,12 @@ export const blockNumber = (qrId: number, phoneNumber: string) =>
     body: JSON.stringify({ qr_id: qrId, phone_number: phoneNumber }),
   });
 
+export const blockByIp = (qrId: number, ipAddress: string) =>
+  request('/block', {
+    method: 'POST',
+    body: JSON.stringify({ qr_id: qrId, ip_address: ipAddress, block_type: 'ip' }),
+  });
+
 export const unblockNumber = (blockId: number) =>
   request(`/block/${blockId}`, { method: 'DELETE' });
 
@@ -133,6 +155,12 @@ export const updateRetention = (months: number) =>
     method: 'PUT',
     body: JSON.stringify({ months }),
   });
+
+// Recording
+export const getRecordingUrl = async (callId: number): Promise<string> => {
+  const token = await getToken();
+  return `${API_URL}/calls/${callId}/recording?token=${token}`;
+};
 
 // Subscription
 export const getSubscriptionStatus = () =>
