@@ -84,20 +84,20 @@ export default function PaywallScreen() {
     }
   };
 
-  const priceText = currentPackage?.product?.priceString || '$1.99';
+  const priceText = currentPackage?.product?.priceString || '₩3,500';
 
   return (
     <View style={styles.container}>
       <View style={styles.content}>
         <Text style={styles.title}>QRing 구독</Text>
-        <Text style={styles.subtitle}>안심번호로 개인정보 걱정 없이 통화하세요</Text>
+        <Text style={styles.subtitle}>내 번호 노출 없이 안전하게 연락받으세요</Text>
 
         <View style={styles.features}>
-          <Text style={styles.featureItem}>전용 안심번호 + QR 코드</Text>
+          <Text style={styles.featureItem}>QR 코드 최대 3개 생성</Text>
           <Text style={styles.featureItem}>QR 스캔으로 바로 통화 연결</Text>
+          <Text style={styles.featureItem}>안심번호 전용 태그 1개 증정</Text>
           <Text style={styles.featureItem}>통화 이력 조회 및 녹음</Text>
           <Text style={styles.featureItem}>스팸 발신자 차단</Text>
-          <Text style={styles.featureItem}>부착 위치별 통화 추적</Text>
         </View>
 
         <View style={styles.priceBox}>

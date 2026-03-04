@@ -6,3 +6,4 @@ dist/
 *.aab
 *.apk
 android/
+.DS_Store

@@ -5,6 +5,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/contexts/AuthContext';
 import { SubscriptionProvider } from './src/contexts/SubscriptionContext';
 import LoginScreen from './src/screens/LoginScreen';
@@ -14,6 +15,8 @@ import SettingsScreen from './src/screens/SettingsScreen';
 import PrivacyPolicyScreen from './src/screens/PrivacyPolicyScreen';
 import TermsScreen from './src/screens/TermsScreen';
 import PaywallScreen from './src/screens/PaywallScreen';
+import StickerOrderScreen from './src/screens/StickerOrderScreen';
+import StickerOrdersScreen from './src/screens/StickerOrdersScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -31,16 +34,11 @@ function MainTabs() {
         },
         tabBarActiveTintColor: '#1a73e8',
         tabBarInactiveTintColor: '#bbb',
-        tabBarBackground: () => (
-          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#f0f0f0' }} />
-        ),
         tabBarStyle: {
-          backgroundColor: 'transparent',
-          borderTopWidth: 0,
+          backgroundColor: '#fff',
+          borderTopWidth: 1,
+          borderTopColor: '#f0f0f0',
           elevation: 0,
-          height: 64,
-          paddingBottom: 10,
-          paddingTop: 8,
         },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
         headerStyle: {
@@ -90,11 +88,11 @@ function RootNavigator() {
             }}
           />
           <Stack.Screen
-            name="PrivacyPolicy"
-            component={PrivacyPolicyScreen}
+            name="StickerOrder"
+            component={StickerOrderScreen}
             options={{
               headerShown: true,
-              title: '개인정보처리방침',
+              title: '태그 주문',
               headerStyle: { backgroundColor: '#fff' },
               headerShadowVisible: false,
               headerTintColor: '#1a1a1a',
@@ -103,11 +101,11 @@ function RootNavigator() {
             }}
           />
           <Stack.Screen
-            name="Terms"
-            component={TermsScreen}
+            name="StickerOrders"
+            component={StickerOrdersScreen}
             options={{
               headerShown: true,
-              title: '이용약관',
+              title: '주문 내역',
               headerStyle: { backgroundColor: '#fff' },
               headerShadowVisible: false,
               headerTintColor: '#1a1a1a',
@@ -119,19 +117,47 @@ function RootNavigator() {
       ) : (
         <Stack.Screen name="Login" component={LoginScreen} />
       )}
+      <Stack.Screen
+        name="PrivacyPolicy"
+        component={PrivacyPolicyScreen}
+        options={{
+          headerShown: true,
+          title: '개인정보처리방침',
+          headerStyle: { backgroundColor: '#fff' },
+          headerShadowVisible: false,
+          headerTintColor: '#1a1a1a',
+          headerTitleStyle: { fontSize: 17, fontWeight: '600' },
+          headerBackTitle: '',
+        }}
+      />
+      <Stack.Screen
+        name="Terms"
+        component={TermsScreen}
+        options={{
+          headerShown: true,
+          title: '이용약관',
+          headerStyle: { backgroundColor: '#fff' },
+          headerShadowVisible: false,
+          headerTintColor: '#1a1a1a',
+          headerTitleStyle: { fontSize: 17, fontWeight: '600' },
+          headerBackTitle: '',
+        }}
+      />
     </Stack.Navigator>
   );
 }
 
 export default function App() {
   return (
-    <AuthProvider>
-      <SubscriptionProvider>
-        <NavigationContainer>
-          <RootNavigator />
-          <StatusBar style="auto" />
-        </NavigationContainer>
-      </SubscriptionProvider>
-    </AuthProvider>
+    <SafeAreaProvider>
+      <AuthProvider>
+        <SubscriptionProvider>
+          <NavigationContainer>
+            <RootNavigator />
+            <StatusBar style="auto" />
+          </NavigationContainer>
+        </SubscriptionProvider>
+      </AuthProvider>
+    </SafeAreaProvider>
   );
 }

@@ -13,6 +13,7 @@ import {
   Modal,
   Dimensions,
   Pressable,
+  Linking,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Audio } from 'expo-av';
@@ -29,6 +30,7 @@ import {
   blockNumber,
   blockByIp,
 } from '../services/api';
+import type { QR } from '../utils/types';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -54,13 +56,16 @@ export default function HistoryScreen() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [memoText, setMemoText] = useState('');
   const [uploading, setUploading] = useState(false);
-  const [qrs, setQrs] = useState<QRItem[]>([]);
+  const [qrs, setQrs] = useState<QR[]>([]);
   const [selectedQrId, setSelectedQrId] = useState<number | null>(null);
   const [viewerVisible, setViewerVisible] = useState(false);
   const [viewerImages, setViewerImages] = useState<CallImage[]>([]);
   const [viewerIndex, setViewerIndex] = useState(0);
   const [playingId, setPlayingId] = useState<number | null>(null);
   const soundRef = useRef<Audio.Sound | null>(null);
+  const [reportTarget, setReportTarget] = useState<CallLog | null>(null);
+  const [reportReason, setReportReason] = useState<string | null>(null);
+  const [reportCustom, setReportCustom] = useState('');
 
   const stopPlayback = async () => {
     if (soundRef.current) {
@@ -78,6 +83,7 @@ export default function HistoryScreen() {
     }
     await stopPlayback();
     try {
+      await Audio.setAudioModeAsync({ playsInSilentModeIOS: true });
       const uri = await getRecordingUrl(callId);
       const { sound } = await Audio.Sound.createAsync({ uri });
       soundRef.current = sound;
@@ -202,6 +208,27 @@ export default function HistoryScreen() {
     );
   };
 
+  const REPORT_REASONS = ['스팸/광고 전화', '욕설/폭언', '성희롱/성적 발언', '협박/위협', '기타'];
+
+  const handleReport = (call: CallLog) => {
+    setReportTarget(call);
+    setReportReason(null);
+    setReportCustom('');
+  };
+
+  const submitReport = () => {
+    if (!reportTarget || !reportReason) return;
+    const reason = reportReason === '기타' ? (reportCustom.trim() || '기타') : reportReason;
+    const caller = reportTarget.caller_type === 'web' ? `웹 발신 (IP: ${reportTarget.caller_ip})` : reportTarget.caller_number;
+    const date = new Date(reportTarget.called_at).toLocaleString('ko-KR');
+    const subject = encodeURIComponent(`[QRing 신고] ${reason}`);
+    const body = encodeURIComponent(
+      `신고 사유: ${reason}\n발신자: ${caller}\n통화 일시: ${date}\nQR: ${reportTarget.qr_label}\n통화 ID: ${reportTarget.id}\n\n추가 설명:\n`
+    );
+    Linking.openURL(`mailto:cubby9739@gmail.com?subject=${subject}&body=${body}`);
+    setReportTarget(null);
+  };
+
   const showImageOptions = (callId: number) => {
     Alert.alert('사진 추가', '방법을 선택하세요', [
       { text: '카메라', onPress: () => handleTakePhoto(callId) },
@@ -309,6 +336,12 @@ export default function HistoryScreen() {
         >
           <Text style={styles.inlineBtnDangerText}>차단</Text>
         </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.inlineBtn}
+          onPress={() => handleReport(item)}
+        >
+          <Text style={styles.inlineBtnDangerText}>신고</Text>
+        </TouchableOpacity>
       </View>
 
       {item.memo && editingId !== item.id && (
@@ -404,6 +437,52 @@ export default function HistoryScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Report Modal */}
+      <Modal visible={reportTarget !== null} transparent animationType="fade">
+        <Pressable style={styles.reportOverlay} onPress={() => setReportTarget(null)}>
+          <Pressable style={styles.reportSheet} onPress={() => {}}>
+            <Text style={styles.reportTitle}>신고하기</Text>
+            <Text style={styles.reportSubtitle}>신고 사유를 선택해주세요</Text>
+            {REPORT_REASONS.map((reason) => (
+              <TouchableOpacity
+                key={reason}
+                style={[styles.reportOption, reportReason === reason && styles.reportOptionActive]}
+                onPress={() => setReportReason(reason)}
+                activeOpacity={0.7}
+              >
+                <View style={[styles.reportRadio, reportReason === reason && styles.reportRadioActive]}>
+                  {reportReason === reason && <View style={styles.reportRadioDot} />}
+                </View>
+                <Text style={[styles.reportOptionText, reportReason === reason && styles.reportOptionTextActive]}>{reason}</Text>
+              </TouchableOpacity>
+            ))}
+            {reportReason === '기타' && (
+              <TextInput
+                style={styles.reportInput}
+                placeholder="신고 사유를 입력해주세요"
+                placeholderTextColor="#bbb"
+                value={reportCustom}
+                onChangeText={setReportCustom}
+                multiline
+                autoFocus
+              />
+            )}
+            <View style={styles.reportActions}>
+              <TouchableOpacity style={styles.reportCancel} onPress={() => setReportTarget(null)}>
+                <Text style={styles.reportCancelText}>취소</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.reportSubmit, !reportReason && { opacity: 0.4 }]}
+                onPress={submitReport}
+                disabled={!reportReason}
+              >
+                <Text style={styles.reportSubmitText}>신고하기</Text>
+              </TouchableOpacity>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -478,4 +557,45 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.15)', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 12,
   },
   viewerCounterText: { color: '#fff', fontSize: 13 },
+
+  // Report modal
+  reportOverlay: {
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  reportSheet: {
+    backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16,
+    padding: 24, paddingBottom: 40,
+  },
+  reportTitle: { fontSize: 18, fontWeight: '700', color: '#1a1a1a', marginBottom: 4 },
+  reportSubtitle: { fontSize: 13, color: '#999', marginBottom: 16 },
+  reportOption: {
+    flexDirection: 'row', alignItems: 'center', paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#f0f0f0',
+  },
+  reportOptionActive: { backgroundColor: '#f7f9ff' },
+  reportRadio: {
+    width: 20, height: 20, borderRadius: 10, borderWidth: 1.5,
+    borderColor: '#ddd', alignItems: 'center', justifyContent: 'center', marginRight: 12,
+  },
+  reportRadioActive: { borderColor: '#1a73e8' },
+  reportRadioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#1a73e8' },
+  reportOptionText: { fontSize: 15, color: '#444' },
+  reportOptionTextActive: { color: '#1a1a1a', fontWeight: '600' },
+  reportInput: {
+    backgroundColor: '#f7f7f8', borderRadius: 8, padding: 12, fontSize: 14,
+    color: '#333', minHeight: 56, borderWidth: 1, borderColor: '#eee',
+    textAlignVertical: 'top', marginTop: 10,
+  },
+  reportActions: { flexDirection: 'row', gap: 10, marginTop: 20 },
+  reportCancel: {
+    flex: 1, paddingVertical: 14, borderRadius: 10,
+    backgroundColor: '#f5f5f5', alignItems: 'center',
+  },
+  reportCancelText: { fontSize: 15, fontWeight: '600', color: '#666' },
+  reportSubmit: {
+    flex: 1, paddingVertical: 14, borderRadius: 10,
+    backgroundColor: '#dc2626', alignItems: 'center',
+  },
+  reportSubmitText: { fontSize: 15, fontWeight: '700', color: '#fff' },
 });

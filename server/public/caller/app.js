@@ -61,8 +61,6 @@ function init() {
   }
 
   getAccessToken().then(function(data) {
-    document.getElementById('qr-label').textContent = data.qrLabel || '차량';
-
     device = new Twilio.Device(data.accessToken, {
       codecPreferences: ['opus', 'pcmu'],
     });

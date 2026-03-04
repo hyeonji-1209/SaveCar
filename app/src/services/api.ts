@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 
-const BASE_URL = 'https://qring.co.kr';
+const BASE_URL = __DEV__ ? 'http://localhost:3000' : 'https://qring.co.kr';
 const API_URL = `${BASE_URL}/api`;
 
 let onUnauthorized: (() => void) | null = null;
@@ -146,16 +146,6 @@ export const getBlockedNumbers = (qrId?: number) =>
 export const deleteAccount = () =>
   request('/auth/account', { method: 'DELETE' });
 
-// Profile
-export const getProfile = () =>
-  request('/auth/profile');
-
-export const updateRetention = (months: number) =>
-  request('/auth/retention', {
-    method: 'PUT',
-    body: JSON.stringify({ months }),
-  });
-
 // Recording
 export const getRecordingUrl = async (callId: number): Promise<string> => {
   const token = await getToken();
@@ -165,3 +155,26 @@ export const getRecordingUrl = async (callId: number): Promise<string> => {
 // Subscription
 export const getSubscriptionStatus = () =>
   request('/subscription/status');
+
+// Sticker Orders
+export const getStickerFreeStatus = () =>
+  request('/sticker/free-status');
+
+export const createStickerOrder = (
+  items: { qr_id: number; size: string; quantity: number }[],
+  shipping: {
+    recipient_name: string;
+    recipient_phone: string;
+    zip_code: string;
+    address: string;
+    address_detail: string;
+  },
+  packageInfo?: { package_id: string; total_price: number }
+) =>
+  request('/sticker/order', {
+    method: 'POST',
+    body: JSON.stringify({ items, shipping, ...packageInfo }),
+  });
+
+export const getStickerOrders = () =>
+  request('/sticker/orders');

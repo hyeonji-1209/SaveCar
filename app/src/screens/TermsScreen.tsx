@@ -17,7 +17,8 @@ export default function TermsScreen() {
         - 차량용 QR 코드 생성 및 안심번호 연결{'\n'}
         - 안심번호를 통한 전화 포워딩{'\n'}
         - 통화 이력 조회, 메모 및 사진 첨부{'\n'}
-        - 스팸 발신자 차단
+        - 스팸 발신자 차단{'\n'}
+        - QR 전용 태그 주문 및 배송
       </Text>
 
       <Text style={styles.heading}>제3조 (이용 요금)</Text>
@@ -25,7 +26,8 @@ export default function TermsScreen() {
         - 서비스 이용료: 월 $1.99 (자동 갱신){'\n'}
         - 결제는 Apple App Store 또는 Google Play를 통해 처리됩니다.{'\n'}
         - 구독은 현재 결제 기간 종료 최소 24시간 전에 자동 갱신이 해제되지 않으면 자동으로 갱신됩니다.{'\n'}
-        - 구독 관리 및 해지는 기기의 설정 > 구독에서 가능합니다.
+        - 구독 관리 및 해지는 기기의 설정 > 구독에서 가능합니다.{'\n'}
+        - 태그 주문은 인앱 결제로 처리되며, 첫 1개는 무료로 제공됩니다.
       </Text>
 
       <Text style={styles.heading}>제4조 (이용자의 의무)</Text>
@@ -47,7 +49,14 @@ export default function TermsScreen() {
         - 구독 해지는 별도로 기기 설정에서 진행해야 합니다.
       </Text>
 
-      <Text style={styles.heading}>제7조 (면책)</Text>
+      <Text style={styles.heading}>제7조 (태그 주문)</Text>
+      <Text style={styles.body}>
+        - 주문한 태그는 접수 후 3~5일 내에 배송됩니다.{'\n'}
+        - 태그 결제 후 제작이 시작된 주문은 취소/환불이 불가합니다.{'\n'}
+        - 배송 중 분실 또는 파손 시 재배송을 요청할 수 있습니다.
+      </Text>
+
+      <Text style={styles.heading}>제8조 (면책)</Text>
       <Text style={styles.body}>
         - 서비스는 통신사 또는 Twilio의 장애로 인한 전화 연결 실패에 대해 책임지지 않습니다.{'\n'}
         - 이용자가 QR 코드를 분실하거나 유출하여 발생하는 문제에 대해 책임지지 않습니다.

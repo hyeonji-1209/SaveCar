@@ -25,9 +25,8 @@
       }
     },
     "android": {
-      "edgeToEdgeEnabled": true,
       "package": "com.qring.app",
-      "versionCode": 20
+      "versionCode": 27
     },
     "web": {
       "favicon": "./assets/qring-logo.png"

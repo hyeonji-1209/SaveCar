@@ -111,6 +111,42 @@ const initialize = async () => {
     )
   `);
 
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS sticker_orders (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      user_id INT NOT NULL,
+      status ENUM('pending', 'confirmed', 'shipping', 'delivered') DEFAULT 'pending',
+      package_id VARCHAR(20) DEFAULT NULL,
+      total_count INT DEFAULT 0,
+      total_price INT DEFAULT 0,
+      is_free BOOLEAN DEFAULT FALSE,
+      recipient_name VARCHAR(50) NOT NULL,
+      recipient_phone VARCHAR(20) NOT NULL,
+      zip_code VARCHAR(10) NOT NULL,
+      address VARCHAR(255) NOT NULL,
+      address_detail VARCHAR(255) DEFAULT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    )
+  `);
+
+  // QR 다운로드 추적 컬럼
+  try {
+    await pool.execute('ALTER TABLE sticker_orders ADD COLUMN qr_downloaded_at TIMESTAMP NULL DEFAULT NULL');
+  } catch (e) { /* column already exists */ }
+
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS sticker_order_items (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      order_id INT NOT NULL,
+      qr_id INT NOT NULL,
+      size ENUM('small', 'medium', 'large') DEFAULT 'medium',
+      quantity INT DEFAULT 1,
+      FOREIGN KEY (order_id) REFERENCES sticker_orders(id) ON DELETE CASCADE,
+      FOREIGN KEY (qr_id) REFERENCES qr_codes(id) ON DELETE CASCADE
+    )
+  `);
+
   console.log('Database initialized');
   return pool;
 };

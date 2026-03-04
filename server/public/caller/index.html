@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="ko">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>QRing - 차량 소유자 연결</title>
+  <title>QRing - 수신자 연결</title>
   <link rel="stylesheet" href="/q/style.css">
 </head>
+
 <body>
   <div id="app">
     <!-- Loading -->
@@ -20,13 +22,12 @@
     <div id="screen-ready" class="screen" style="display:none">
       <div class="card">
         <p class="brand">QRing</p>
-        <h1 class="title" id="qr-label"></h1>
-        <p class="subtitle">차량 소유자에게 음성 통화를 연결합니다</p>
+        <p class="subtitle">수신자에게 음성 통화를 연결합니다</p>
         <button class="connect-btn" id="btn-connect">
-          차주에게 연결
+          수신자에게 연결
         </button>
         <p class="hint">마이크 사용 권한이 필요합니다</p>
-        <p class="hint">안심번호(해외번호)를 통해 연결됩니다</p>
+        <p class="hint">안심번호를 통해 연결됩니다</p>
       </div>
     </div>
 
@@ -35,7 +36,7 @@
       <div class="card">
         <div class="spinner"></div>
         <p class="title">연결 중...</p>
-        <p class="subtitle">차량 소유자에게 전화를 걸고 있습니다</p>
+        <p class="subtitle">수신자에게 전화를 걸고 있습니다</p>
         <button class="hangup-btn" id="btn-cancel">취소</button>
       </div>
     </div>
@@ -71,4 +72,5 @@
   <script src="/q/twilio.min.js?v=5"></script>
   <script src="/q/app.js?v=5"></script>
 </body>
+
 </html>

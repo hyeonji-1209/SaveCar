@@ -10,12 +10,13 @@ import {
   TextInput,
   Modal,
   Platform,
+  Linking,
 } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import ViewShot from 'react-native-view-shot';
 import * as MediaLibrary from 'expo-media-library';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { getMyQRs, updateQRLabel, deleteQR, createQR, updateQRStyle } from '../services/api';
+import { getMyQRs, updateQRLabel, deleteQR, createQR, updateQRStyle, getStickerFreeStatus, getStickerOrders } from '../services/api';
 import { useSubscription } from '../contexts/SubscriptionContext';
 import type { QR } from '../utils/types';
 
@@ -41,11 +42,15 @@ export default function HomeScreen() {
   const [showCustomColor, setShowCustomColor] = useState(false);
   const [customHex, setCustomHex] = useState('');
   const [showCustomize, setShowCustomize] = useState(false);
+  const [hasFreeSticker, setHasFreeSticker] = useState(false);
+  const [orderedQrIds, setOrderedQrIds] = useState<Set<number>>(new Set());
   const qrShotRef = useRef<ViewShot>(null);
 
   useFocusEffect(
     useCallback(() => {
       fetchQRs();
+      checkFreeSticker();
+      loadOrderedQrs();
     }, [])
   );
 
@@ -60,8 +65,31 @@ export default function HomeScreen() {
     }
   };
 
+  const checkFreeSticker = async () => {
+    try {
+      const data = await getStickerFreeStatus();
+      setHasFreeSticker(data.has_free_available);
+    } catch {}
+  };
+
+  const loadOrderedQrs = async () => {
+    try {
+      const data = await getStickerOrders();
+      const ids = new Set<number>();
+      data.orders?.forEach((order: any) => {
+        order.items?.forEach((item: any) => ids.add(item.qr_id));
+      });
+      setOrderedQrIds(ids);
+    } catch {}
+  };
+
   const handleDelete = (qr: QR) => {
-    Alert.alert('부착 위치 삭제', `"${qr.label}" 위치를 삭제하시겠습니까?`, [
+    const hasSticker = orderedQrIds.has(qr.id);
+    const message = hasSticker
+      ? `"${qr.label}" 위치를 삭제하시겠습니까?\n\n이 QR로 주문한 태그가 있습니다. 삭제해도 기존 태그는 작동하지 않게 됩니다.`
+      : `"${qr.label}" 위치를 삭제하시겠습니까?`;
+
+    Alert.alert('부착 위치 삭제', message, [
       { text: '취소', style: 'cancel' },
       {
         text: '삭제',
@@ -125,13 +153,26 @@ export default function HomeScreen() {
     }
   };
 
+  const MAX_QR = 3;
+
   const handleFabPress = () => {
-    if (isSubscribed) {
-      setAddLabelText('');
-      setShowAddModal(true);
-    } else {
+    if (!isSubscribed) {
       navigation.navigate('Paywall');
+      return;
     }
+    if (qrs.length >= MAX_QR) {
+      Alert.alert(
+        'QR 개수 제한',
+        `기본 플랜에서는 QR을 최대 ${MAX_QR}개까지 생성할 수 있습니다.\n\n추가 QR이 필요하시면 문의해 주세요.`,
+        [
+          { text: '닫기', style: 'cancel' },
+          { text: '문의하기', onPress: () => Linking.openURL('mailto:cubby9739@gmail.com?subject=QRing 추가 QR 문의') },
+        ]
+      );
+      return;
+    }
+    setAddLabelText('');
+    setShowAddModal(true);
   };
 
   const handleSelectQR = (qr: QR) => {
@@ -157,26 +198,34 @@ export default function HomeScreen() {
     }
   };
 
-  const renderQRCard = ({ item }: { item: QR }) => (
-    <TouchableOpacity style={styles.qrCard} onPress={() => handleSelectQR(item)} activeOpacity={0.6}>
-      <View style={styles.qrCardInner}>
-        <View style={styles.qrCardQrWrap}>
-          <View>
-            <QRCode value={item.qr_data} size={72} ecl="H" color={item.qr_color || '#000000'} />
-            {item.center_text ? (
-              <View style={styles.centerTextWrapSmall}>
-                <Text style={[styles.centerTextSmall, { color: item.qr_color || '#000000' }]}>{item.center_text}</Text>
+  const renderQRCard = ({ item }: { item: QR }) => {
+    const hasSticker = orderedQrIds.has(item.id);
+    return (
+      <TouchableOpacity style={styles.qrCard} onPress={() => handleSelectQR(item)} activeOpacity={0.6}>
+        <View style={styles.qrCardInner}>
+          <View style={styles.qrCardQrWrap}>
+            <View>
+              <QRCode value={item.qr_data} size={72} ecl="H" backgroundColor="#ffffff" color={item.qr_color || '#000000'} />
+              {item.center_text ? (
+                <View style={styles.centerTextWrapSmall}>
+                  <Text style={[styles.centerTextSmall, { color: item.qr_color || '#000000' }]}>{item.center_text}</Text>
+                </View>
+              ) : null}
+            </View>
+          </View>
+          <View style={styles.qrCardInfo}>
+            <Text style={styles.qrLabel}>{item.label}</Text>
+            <Text style={styles.qrNumber} numberOfLines={1}>{item.qr_data.replace('https://', '')}</Text>
+            {hasSticker && (
+              <View style={styles.stickerBadge}>
+                <Text style={styles.stickerBadgeText}>태그 발급</Text>
               </View>
-            ) : null}
+            )}
           </View>
         </View>
-        <View style={styles.qrCardInfo}>
-          <Text style={styles.qrLabel}>{item.label}</Text>
-          <Text style={styles.qrNumber} numberOfLines={1}>{item.qr_data.replace('https://', '')}</Text>
-        </View>
-      </View>
-    </TouchableOpacity>
-  );
+      </TouchableOpacity>
+    );
+  };
 
   if (loading) {
     return (
@@ -211,14 +260,29 @@ export default function HomeScreen() {
             renderItem={renderQRCard}
             contentContainerStyle={styles.list}
             showsVerticalScrollIndicator={false}
+            ListHeaderComponent={hasFreeSticker ? (
+              <TouchableOpacity
+                style={styles.stickerBanner}
+                onPress={() => navigation.navigate('StickerOrder')}
+                activeOpacity={0.7}
+              >
+                <View>
+                  <Text style={styles.stickerBannerTitle}>안심번호 전용 태그 증정</Text>
+                  <Text style={styles.stickerBannerDesc}>전용 태그를 주문하고 부착하세요</Text>
+                </View>
+                <Text style={styles.stickerBannerArrow}>›</Text>
+              </TouchableOpacity>
+            ) : null}
           />
-          <TouchableOpacity
-            style={styles.fab}
-            onPress={handleFabPress}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.fabText}>+ 부착 위치 추가</Text>
-          </TouchableOpacity>
+          {qrs.length < MAX_QR && (
+            <TouchableOpacity
+              style={styles.fab}
+              onPress={handleFabPress}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.fabText}>+ 부착 위치 추가</Text>
+            </TouchableOpacity>
+          )}
         </>
       )}
 
@@ -284,7 +348,7 @@ export default function HomeScreen() {
 
                 <ViewShot ref={qrShotRef} options={{ format: 'png', quality: 1, result: 'tmpfile' }}>
                   <View style={styles.detailQR}>
-                    <QRCode value={selectedQR.qr_data} size={220} ecl="H" backgroundColor="transparent" color={editColor} />
+                    <QRCode value={selectedQR.qr_data} size={220} ecl="H" backgroundColor="#ffffff" color={editColor} />
                     {editCenterText ? (
                       <View style={styles.centerTextWrap}>
                         <Text style={[styles.centerText, { color: editColor }]}>{editCenterText}</Text>
@@ -319,14 +383,26 @@ export default function HomeScreen() {
                   <TouchableOpacity
                     style={styles.actionBtn}
                     onPress={() => {
+                      const qrId = selectedQR.id;
+                      setSelectedQR(null);
+                      navigation.navigate('StickerOrder', { preselectedQrId: qrId });
+                    }}
+                  >
+                    <Text style={styles.actionBtnText}>태그 주문</Text>
+                  </TouchableOpacity>
+                </View>
+                <View style={styles.detailActionsSecondary}>
+                  <TouchableOpacity
+                    style={styles.actionBtnSub}
+                    onPress={() => {
                       setRenameText(selectedQR.label);
                       setShowRenameModal(true);
                     }}
                   >
-                    <Text style={styles.actionBtnText}>위치 변경</Text>
+                    <Text style={styles.actionBtnSubText}>위치 변경</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={[styles.actionBtn, styles.actionBtnDanger]}
+                    style={styles.actionBtnSub}
                     onPress={() => handleDelete(selectedQR)}
                   >
                     <Text style={styles.actionBtnDangerText}>삭제</Text>
@@ -459,7 +535,6 @@ const styles = StyleSheet.create({
   },
   detailLabel: { fontSize: 20, fontWeight: '700', color: '#1a1a1a', marginBottom: 18 },
   detailQR: { padding: 20, backgroundColor: 'transparent', borderRadius: 12, alignItems: 'center' },
-  shotLabel: { fontSize: 14, fontWeight: '600', color: '#666', marginTop: 10, textAlign: 'center' },
   detailNumber: {
     fontSize: 14, color: '#1a73e8', marginTop: 14, fontWeight: '600',
     fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
@@ -468,9 +543,11 @@ const styles = StyleSheet.create({
 
   // Actions
   detailActions: { flexDirection: 'row', gap: 8, marginTop: 20 },
+  detailActionsSecondary: { flexDirection: 'row', gap: 16, marginTop: 12 },
   actionBtn: { backgroundColor: '#f5f5f5', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8 },
   actionBtnText: { color: '#444', fontWeight: '600', fontSize: 13 },
-  actionBtnDanger: { backgroundColor: '#fef2f2' },
+  actionBtnSub: { backgroundColor: '#f5f5f5', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8 },
+  actionBtnSubText: { color: '#666', fontWeight: '600', fontSize: 13 },
   actionBtnDangerText: { color: '#dc2626', fontWeight: '600', fontSize: 13 },
 
   // Center text overlay (card)
@@ -479,8 +556,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center',
   },
   centerTextSmall: {
-    fontSize: 12, fontWeight: '900', backgroundColor: '#fff',
+    fontSize: 12, fontWeight: '900',
     paddingHorizontal: 3, paddingVertical: 1,
+    textShadowColor: '#fff', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 4,
   },
 
   // Center text overlay (detail)
@@ -489,8 +567,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center',
   },
   centerText: {
-    fontSize: 28, fontWeight: '900', backgroundColor: '#fff',
+    fontSize: 28, fontWeight: '900',
     paddingHorizontal: 6, paddingVertical: 2,
+    textShadowColor: '#fff', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 6,
   },
 
   // Customize section
@@ -529,4 +608,18 @@ const styles = StyleSheet.create({
 
   closeBtn: { marginTop: 16, paddingVertical: 14, paddingHorizontal: 40 },
   closeBtnText: { color: '#bbb', fontSize: 15, fontWeight: '600' },
+
+  stickerBanner: {
+    backgroundColor: '#e8f0fe', borderRadius: 10, padding: 16, marginBottom: 12,
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+  },
+  stickerBannerTitle: { fontSize: 15, fontWeight: '700', color: '#1a73e8' },
+  stickerBannerDesc: { fontSize: 13, color: '#666', marginTop: 2 },
+  stickerBannerArrow: { fontSize: 22, color: '#1a73e8', fontWeight: '300' },
+
+  stickerBadge: {
+    backgroundColor: '#e8f0fe', borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2,
+    alignSelf: 'flex-start', marginTop: 6,
+  },
+  stickerBadgeText: { fontSize: 11, fontWeight: '600', color: '#1a73e8' },
 });

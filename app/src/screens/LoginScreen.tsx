@@ -43,7 +43,7 @@ export default function LoginScreen({ navigation }: any) {
       const action = isRegister ? register : login;
       const rawPhone = phone.replace(/-/g, '');
       const { token } = await action(rawPhone, password);
-      await signIn(token);
+      await signIn(token, rawPhone);
     } catch (err: any) {
       Alert.alert('오류', err.message || '로그인에 실패했습니다.');
     } finally {
@@ -95,10 +95,13 @@ export default function LoginScreen({ navigation }: any) {
                 <Text style={styles.agreeText}>
                   <Text
                     style={styles.agreeLink}
+                    onPress={() => navigation.navigate('Terms')}
+                  >이용약관</Text>
+                  {' 및 '}
+                  <Text
+                    style={styles.agreeLink}
                     onPress={() => navigation.navigate('PrivacyPolicy')}
-                  >
-                    이용약관 및 개인정보처리방침
-                  </Text>
+                  >개인정보처리방침</Text>
                   에 동의합니다.
                 </Text>
               </TouchableOpacity>

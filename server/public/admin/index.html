@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QRing Admin</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231a73e8'/><rect x='6' y='6' width='8' height='8' rx='1' fill='white'/><rect x='18' y='6' width='8' height='8' rx='1' fill='white'/><rect x='6' y='18' width='8' height='8' rx='1' fill='white'/><rect x='20' y='20' width='4' height='4' rx='1' fill='white'/></svg>">
+<script src="/admin/qrcode.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #fff; color: #1a1a1a; font-size: 14px; }
+
+/* Login */
+#login { max-width: 320px; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 320px; }
+#login input { width: 100%; padding: 12px 14px; border: 1px solid #ddd; border-radius: 8px; font-size: 15px; margin-bottom: 12px; }
+#login button { width: 100%; padding: 12px; background: #1a73e8; color: #fff; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; }
+#login button:hover { background: #1557b0; }
+#login .error { color: #e53e3e; font-size: 13px; margin-top: 8px; display: none; }
+
+/* Dashboard */
+#dashboard { display: none; }
+.topbar { display: flex; justify-content: space-between; align-items: center; padding: 16px 24px; border-bottom: 1px solid #e5e5e5; background: #fafafa; }
+.topbar h1 { font-size: 18px; font-weight: 700; }
+.logout-btn { padding: 6px 14px; border: 1px solid #ddd; border-radius: 6px; background: #fff; font-size: 13px; cursor: pointer; color: #666; }
+.logout-btn:hover { background: #f5f5f5; }
+
+.toolbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 24px; border-bottom: 1px solid #eee; }
+.filters { display: flex; gap: 6px; }
+.filter-btn { padding: 6px 14px; border: 1px solid #ddd; border-radius: 6px; background: #fff; font-size: 13px; cursor: pointer; font-weight: 500; color: #555; }
+.filter-btn:hover { background: #f5f5f5; }
+.filter-btn.active { background: #1a73e8; color: #fff; border-color: #1a73e8; }
+.count { font-size: 13px; color: #888; }
+
+/* Table */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+thead { background: #fafafa; }
+th { padding: 10px 16px; text-align: left; font-size: 12px; font-weight: 600; color: #888; text-transform: uppercase; border-bottom: 1px solid #e5e5e5; white-space: nowrap; }
+td { padding: 12px 16px; border-bottom: 1px solid #f0f0f0; vertical-align: top; }
+tr:hover { background: #fafbfc; }
+
+.status { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.status-pending { background: #fff3cd; color: #856404; }
+.status-confirmed { background: #d4edda; color: #155724; }
+.status-shipping { background: #cce5ff; color: #004085; }
+.status-delivered { background: #e2e3e5; color: #383d41; }
+
+td.col-id { color: #888; font-size: 13px; }
+td.col-items { max-width: 200px; }
+td.col-addr { min-width: 200px; font-size: 13px; color: #555; word-break: keep-all; }
+td.col-price { white-space: nowrap; }
+
+.action-btn { padding: 5px 12px; border: 1px solid #1a73e8; border-radius: 6px; background: #fff; font-size: 12px; cursor: pointer; font-weight: 500; color: #1a73e8; white-space: nowrap; }
+.action-btn:hover { background: #1a73e8; color: #fff; }
+.qr-btn { padding: 5px 12px; border: 1px solid #555; border-radius: 6px; background: #fff; font-size: 12px; cursor: pointer; font-weight: 500; color: #555; white-space: nowrap; margin-top: 6px; }
+.qr-btn:hover { background: #555; color: #fff; }
+
+.empty { text-align: center; color: #999; padding: 60px 24px; font-size: 14px; }
+
+/* Modal */
+.modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 100; justify-content: center; align-items: center; }
+.modal-overlay.show { display: flex; }
+.modal { background: #fff; border-radius: 12px; padding: 24px; max-width: 600px; width: 90%; max-height: 80vh; overflow-y: auto; }
+.modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.modal-header h2 { font-size: 16px; font-weight: 700; }
+.modal-close { width: 32px; height: 32px; border: none; background: #f0f0f0; border-radius: 8px; cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+.modal-close:hover { background: #e0e0e0; }
+.qr-grid { display: flex; flex-wrap: wrap; gap: 20px; }
+.qr-item { text-align: center; }
+.qr-item canvas { border: 1px solid #eee; border-radius: 8px; }
+.qr-item-label { font-size: 13px; font-weight: 600; margin-top: 8px; }
+.qr-item-meta { font-size: 11px; color: #888; margin-top: 2px; }
+.qr-download { display: inline-block; margin-top: 8px; padding: 4px 12px; border: 1px solid #1a73e8; border-radius: 6px; background: #fff; font-size: 12px; cursor: pointer; color: #1a73e8; text-decoration: none; }
+.qr-download:hover { background: #1a73e8; color: #fff; }
+.download-all-btn { width: 100%; padding: 10px; border: 1px solid #1a73e8; border-radius: 8px; background: #1a73e8; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 16px; }
+.download-all-btn:hover { background: #1557b0; }
+</style>
+</head>
+<body>
+
+<!-- Login -->
+<div id="login">
+  <h1 style="text-align:center; margin-bottom:24px;">QRing Admin</h1>
+  <input type="password" id="pwd" placeholder="관리자 비밀번호" autofocus>
+  <button onclick="login()">로그인</button>
+  <div class="error" id="loginError">비밀번호가 올바르지 않습니다.</div>
+</div>
+
+<!-- Dashboard -->
+<div id="dashboard">
+  <div class="topbar">
+    <h1>태그 주문 관리</h1>
+    <button class="logout-btn" onclick="logout()">로그아웃</button>
+  </div>
+
+  <div class="toolbar">
+    <div class="filters">
+      <button class="filter-btn active" data-filter="all" onclick="setFilter('all')">전체</button>
+      <button class="filter-btn" data-filter="pending" onclick="setFilter('pending')">접수대기</button>
+      <button class="filter-btn" data-filter="confirmed" onclick="setFilter('confirmed')">접수완료</button>
+      <button class="filter-btn" data-filter="shipping" onclick="setFilter('shipping')">배송중</button>
+      <button class="filter-btn" data-filter="delivered" onclick="setFilter('delivered')">배송완료</button>
+    </div>
+    <div class="count" id="orderCount"></div>
+  </div>
+
+  <div class="table-wrap">
+    <div id="orderList"></div>
+  </div>
+</div>
+
+<!-- QR Modal -->
+<div class="modal-overlay" id="qrModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="qrModalTitle">QR 코드</h2>
+      <button class="modal-close" onclick="closeQRModal()">X</button>
+    </div>
+    <div class="qr-grid" id="qrGrid"></div>
+    <button class="download-all-btn" id="downloadAllBtn" onclick="downloadAllQR()">전체 다운로드</button>
+  </div>
+</div>
+
+<script>
+const API = '/api/admin';
+const QR_BASE = 'https://qring.co.kr/q/';
+let token = localStorage.getItem('admin_token');
+let orders = [];
+let currentFilter = 'all';
+let currentQRItems = [];
+const orderItemsMap = {};
+
+const statusLabels = { pending: '접수대기', confirmed: '접수완료', shipping: '배송중', delivered: '배송완료' };
+const nextStatus = { pending: 'confirmed', confirmed: 'shipping', shipping: 'delivered' };
+const sizeLabels = { small: '소형', medium: '중형', large: '대형' };
+
+function formatPhone(phone) {
+  if (!phone) return '';
+  const clean = phone.replace(/[^0-9]/g, '');
+  if (clean.length === 11) return clean.slice(0, 3) + '-' + clean.slice(3, 7) + '-' + clean.slice(7);
+  if (clean.length === 10) return clean.slice(0, 3) + '-' + clean.slice(3, 6) + '-' + clean.slice(6);
+  return phone;
+}
+
+if (token) { showDashboard(); }
+
+document.getElementById('pwd').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+
+async function login() {
+  const pwd = document.getElementById('pwd').value;
+  try {
+    const res = await fetch(API + '/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: pwd }),
+    });
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    token = data.token;
+    localStorage.setItem('admin_token', token);
+    showDashboard();
+  } catch {
+    document.getElementById('loginError').style.display = 'block';
+  }
+}
+
+function logout() {
+  token = null;
+  localStorage.removeItem('admin_token');
+  document.getElementById('login').style.display = 'block';
+  document.getElementById('dashboard').style.display = 'none';
+  document.getElementById('pwd').value = '';
+}
+
+async function showDashboard() {
+  document.getElementById('login').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+  await loadOrders();
+}
+
+async function loadOrders() {
+  try {
+    const res = await fetch(API + '/orders', {
+      headers: { Authorization: 'Bearer ' + token },
+    });
+    if (res.status === 401) { logout(); return; }
+    const data = await res.json();
+    orders = data.orders || [];
+    renderOrders();
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+function setFilter(filter) {
+  currentFilter = filter;
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.filter === filter);
+  });
+  renderOrders();
+}
+
+function parseItems(summary) {
+  if (!summary) return [];
+  return summary.split('|').map(i => {
+    const parts = i.split(':');
+    return {
+      label: parts[0] || '',
+      size: parts[1] || 'medium',
+      quantity: parts[2] || '1',
+      token: parts[3] || '',
+      qrColor: parts[4] || '#000000',
+      centerText: parts[5] || '',
+    };
+  });
+}
+
+function renderOrders() {
+  const filtered = currentFilter === 'all' ? orders : orders.filter(o => o.status === currentFilter);
+  document.getElementById('orderCount').textContent = filtered.length + '건';
+
+  if (!filtered.length) {
+    document.getElementById('orderList').innerHTML = '<div class="empty">주문이 없습니다.</div>';
+    return;
+  }
+
+  let html = '<table><thead><tr>' +
+    '<th>번호</th><th>주문일</th><th>상태</th><th>수량</th><th>금액</th>' +
+    '<th>내역</th><th>수령인</th><th>연락처</th><th>주소</th><th>작업</th>' +
+    '</tr></thead><tbody>';
+
+  html += filtered.map(o => {
+    const date = new Date(o.created_at).toLocaleString('ko-KR', { year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' });
+    const items = parseItems(o.items_summary);
+    orderItemsMap[o.id] = items;
+    const itemsHtml = items.map(i => i.label + ' ' + (sizeLabels[i.size] || i.size) + ' x' + i.quantity).join('<br>');
+    const price = o.is_free ? '<span style="color:#155724">무료</span>' : '₩' + (o.total_price || 0).toLocaleString();
+    const addr = '[' + o.zip_code + '] ' + o.address + (o.address_detail ? ' ' + o.address_detail : '');
+    const next = nextStatus[o.status];
+    const hasQR = items.some(i => i.token);
+
+    return '<tr>' +
+      '<td class="col-id">#' + o.id + '</td>' +
+      '<td style="white-space:nowrap;font-size:13px">' + date + '</td>' +
+      '<td><span class="status status-' + o.status + '">' + statusLabels[o.status] + '</span></td>' +
+      '<td>' + o.total_count + '장</td>' +
+      '<td class="col-price">' + price + '</td>' +
+      '<td class="col-items">' + itemsHtml + '</td>' +
+      '<td style="white-space:nowrap">' + o.recipient_name + '</td>' +
+      '<td style="white-space:nowrap">' + formatPhone(o.recipient_phone) + '</td>' +
+      '<td class="col-addr">' + addr + '</td>' +
+      '<td style="white-space:nowrap">' +
+        (next ? '<button class="action-btn" onclick="updateStatus(' + o.id + ',\'' + next + '\')">' + statusLabels[next] + '</button>' : '') +
+        (hasQR ? ' <button class="qr-btn" style="margin-top:0;margin-left:4px" onclick="showQR(' + o.id + ')">' + (o.qr_downloaded_at ? 'QR' : 'QR') + '</button>' : '') +
+      '</td>' +
+    '</tr>';
+  }).join('');
+
+  html += '</tbody></table>';
+  document.getElementById('orderList').innerHTML = html;
+}
+
+let currentOrderId = null;
+
+function showQR(orderId) {
+  currentOrderId = orderId;
+  const items = orderItemsMap[orderId] || [];
+  currentQRItems = items.filter(i => i.token);
+  document.getElementById('qrModalTitle').textContent = '#' + orderId + ' QR 코드';
+  const grid = document.getElementById('qrGrid');
+  grid.innerHTML = '';
+
+  currentQRItems.forEach((item, idx) => {
+    const div = document.createElement('div');
+    div.className = 'qr-item';
+
+    const canvas = document.createElement('canvas');
+    canvas.id = 'qr-canvas-' + idx;
+    div.appendChild(canvas);
+
+    const label = document.createElement('div');
+    label.className = 'qr-item-label';
+    label.textContent = item.label;
+    div.appendChild(label);
+
+    const meta = document.createElement('div');
+    meta.className = 'qr-item-meta';
+    meta.textContent = (sizeLabels[item.size] || item.size) + ' x' + item.quantity;
+    div.appendChild(meta);
+
+    const dl = document.createElement('button');
+    dl.className = 'qr-download';
+    dl.textContent = '다운로드';
+    dl.onclick = () => downloadSingleQR(idx, item.label);
+    div.appendChild(dl);
+
+    grid.appendChild(div);
+
+    const url = QR_BASE + item.token;
+    QRCode.toCanvas(canvas, url, {
+      width: 800,
+      margin: 0,
+      errorCorrectionLevel: 'H',
+      color: { dark: item.qrColor || '#000000', light: '#ffffff' },
+    }, function() {
+      canvas.style.width = '200px';
+      canvas.style.height = '200px';
+      if (item.centerText) {
+        const ctx = canvas.getContext('2d');
+        const text = item.centerText;
+        const color = item.qrColor || '#000000';
+        const fontSize = Math.round(canvas.width * 0.127);
+        ctx.font = '900 ' + fontSize + 'px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const cx = canvas.width / 2;
+        const cy = canvas.height / 2;
+        var blur = Math.round(fontSize * 0.22);
+        ctx.shadowColor = '#ffffff';
+        ctx.shadowBlur = blur;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.fillStyle = '#ffffff';
+        for (var s = 0; s < 10; s++) ctx.fillText(text, cx, cy);
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = color;
+        ctx.fillText(text, cx, cy);
+      }
+    });
+  });
+
+  document.getElementById('downloadAllBtn').style.display = currentQRItems.length > 1 ? 'block' : 'none';
+  document.getElementById('qrModal').classList.add('show');
+}
+
+function closeQRModal() {
+  document.getElementById('qrModal').classList.remove('show');
+}
+
+function downloadSingleQR(idx, label, skipLog) {
+  const canvas = document.getElementById('qr-canvas-' + idx);
+  const link = document.createElement('a');
+  link.download = 'QR_' + label.replace(/\s/g, '_') + '.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+  if (!skipLog && currentOrderId) {
+    logQRDownload(currentOrderId);
+  }
+}
+
+async function downloadAllQR() {
+  currentQRItems.forEach((item, idx) => {
+    setTimeout(() => downloadSingleQR(idx, item.label, true), idx * 200);
+  });
+  if (currentOrderId) {
+    await logQRDownload(currentOrderId);
+  }
+}
+
+async function logQRDownload(orderId) {
+  try {
+    await fetch(API + '/orders/' + orderId + '/qr-downloaded', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token },
+    });
+    await loadOrders();
+  } catch (err) {
+    console.error('Download log error:', err);
+  }
+}
+
+async function updateStatus(id, status) {
+  try {
+    await fetch(API + '/orders/' + id + '/status', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ status }),
+    });
+    await loadOrders();
+  } catch (err) {
+    alert('상태 변경 실패');
+  }
+}
+
+document.getElementById('qrModal').addEventListener('click', function(e) {
+  if (e.target === this) closeQRModal();
+});
+</script>
+</body>
+</html>

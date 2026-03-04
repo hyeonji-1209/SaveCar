@@ -3,7 +3,22 @@
     "allow": [
       "Bash(node -e \"console.log\\(require\\(''crypto''\\).randomBytes\\(64\\).toString\\(''hex''\\)\\)\")",
       "Bash(npx expo start --port 8082 --tunnel)",
-      "Bash(npx eas-cli build --platform android --profile production --non-interactive)"
+      "Bash(npx eas-cli build --platform android --profile production --non-interactive)",
+      "Bash(open ~/Desktop)",
+      "Bash(open -R /Users/dev_hyeonji/Desktop/simulator_tag_order.png)",
+      "Bash(scp -i server/qring-key.pem server/src/models/db.js server/src/index.js ubuntu@43.203.54.92:/home/ubuntu/qring-server/src/models/db.js)",
+      "Bash(scp -i server/qring-key.pem server/src/models/db.js ubuntu@43.203.54.92:/home/ubuntu/qring-server/src/models/db.js)",
+      "Bash(scp -i server/qring-key.pem server/src/index.js ubuntu@43.203.54.92:/home/ubuntu/qring-server/src/index.js)",
+      "Bash(scp -i server/qring-key.pem server/src/routes/sticker.js ubuntu@43.203.54.92:/home/ubuntu/qring-server/src/routes/sticker.js)",
+      "Bash(scp -i server/qring-key.pem server/src/routes/admin.js ubuntu@43.203.54.92:/home/ubuntu/qring-server/src/routes/admin.js)",
+      "Bash(scp -i server/qring-key.pem server/public/admin/index.html ubuntu@43.203.54.92:/home/ubuntu/qring-server/public/admin/index.html)",
+      "Bash(ls server/.env server/src/.env server/.env.*)",
+      "Bash(nslookup qring.co.kr)",
+      "Bash(scp -i server/qring-key.pem server/public/admin/qrcode.min.js ubuntu@43.203.54.92:/home/ubuntu/qring-server/public/admin/qrcode.min.js)",
+      "Bash(ls -la /Users/dev_hyeonji/private/SaveCar/app/build-*.aab)",
+      "Bash(npm install express-rate-limit)",
+      "Bash(mysql -u root -palicia4926 savecar -e \"SELECT id, phone_number FROM users;\")",
+      "Bash(scp -i qring-key.pem -o StrictHostKeyChecking=no src/index.js src/routes/admin.js src/models/db.js public/admin/index.html ubuntu@43.203.54.92:/tmp/qring-deploy/)"
     ]
   }
 }

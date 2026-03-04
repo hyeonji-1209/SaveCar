@@ -82,6 +82,26 @@ export default function SettingsScreen() {
         </TouchableOpacity>
       </View>
 
+      <Text style={styles.sectionTitle}>전용 태그</Text>
+      <View style={styles.section}>
+        <TouchableOpacity
+          style={styles.row}
+          onPress={() => navigation.navigate('StickerOrder')}
+          activeOpacity={0.6}
+        >
+          <Text style={styles.linkLabel}>태그 주문하기</Text>
+          <Text style={styles.arrow}>›</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.row, styles.rowLast]}
+          onPress={() => navigation.navigate('StickerOrders')}
+          activeOpacity={0.6}
+        >
+          <Text style={styles.linkLabel}>주문 내역</Text>
+          <Text style={styles.arrow}>›</Text>
+        </TouchableOpacity>
+      </View>
+
       <Text style={styles.sectionTitle}>약관 및 정책</Text>
       <View style={styles.section}>
         <TouchableOpacity
@@ -98,6 +118,18 @@ export default function SettingsScreen() {
           activeOpacity={0.6}
         >
           <Text style={styles.linkLabel}>개인정보처리방침</Text>
+          <Text style={styles.arrow}>›</Text>
+        </TouchableOpacity>
+      </View>
+
+      <Text style={styles.sectionTitle}>고객지원</Text>
+      <View style={styles.section}>
+        <TouchableOpacity
+          style={[styles.row, styles.rowLast]}
+          onPress={() => Linking.openURL('mailto:cubby9739@gmail.com?subject=' + encodeURIComponent('[QRing] 문의하기'))}
+          activeOpacity={0.6}
+        >
+          <Text style={styles.linkLabel}>관리자에게 문의하기</Text>
           <Text style={styles.arrow}>›</Text>
         </TouchableOpacity>
       </View>
@@ -139,8 +171,6 @@ const styles = StyleSheet.create({
   linkLabel: { fontSize: 15, color: '#333' },
   arrow: { fontSize: 20, color: '#d0d0d0', fontWeight: '300' },
   value: { fontSize: 15, fontWeight: '600', color: '#1a1a1a' },
-  statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 },
-
   logoutButton: {
     backgroundColor: '#fff', borderRadius: 10, padding: 16, alignItems: 'center',
     marginTop: 4,

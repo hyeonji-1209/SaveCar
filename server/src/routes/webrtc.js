@@ -9,6 +9,9 @@ const VoiceGrant = AccessToken.VoiceGrant;
 
 const router = express.Router();
 
+// 방문자 실제 IP 저장 (identity → IP) - Twilio connect에서 사용
+const visitorIPs = new Map();
+
 // IP → 4자리 단축코드 (같은 IP = 같은 코드)
 function ipToCode(ip) {
   const hash = crypto.createHash('md5').update(ip).digest('hex');
@@ -40,6 +43,12 @@ router.get('/token/:token', async (req, res) => {
 
     const identity = `visitor-${crypto.randomUUID()}`;
 
+    // 실제 방문자 IP 저장 (Twilio connect에서 사용하기 위해)
+    const visitorIp = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.ip;
+    visitorIPs.set(identity, visitorIp);
+    // 1시간 후 자동 정리
+    setTimeout(() => visitorIPs.delete(identity), 3600000);
+
     const accessToken = new AccessToken(
       process.env.TWILIO_ACCOUNT_SID,
       process.env.TWILIO_API_KEY,
@@ -69,7 +78,10 @@ router.get('/token/:token', async (req, res) => {
 router.post('/connect', async (req, res) => {
   try {
     const token = req.body.token;
-    const callerIp = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.ip;
+    // Twilio에서 전달하는 caller identity로 실제 방문자 IP 조회
+    const caller = req.body.Caller || '';
+    const identity = caller.replace('client:', '');
+    const callerIp = visitorIPs.get(identity) || req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.ip;
     const pool = getPool();
 
     const twiml = new twilio.twiml.VoiceResponse();
@@ -148,11 +160,13 @@ router.post('/connect', async (req, res) => {
 // POST /api/webrtc/whisper - Played to the car owner when they answer
 router.post('/whisper', (req, res) => {
   const label = req.query.label;
+  console.log(`[WHISPER] label=${label}`);
   const twiml = new twilio.twiml.VoiceResponse();
+  twiml.pause({ length: 1 });
   if (label) {
-    twiml.say({ language: 'ko-KR' }, `${label}에서 연결된 전화입니다.`);
+    twiml.say({ language: 'ko-KR' }, `큐링. ${label}에서 연결된 전화입니다.`);
   } else {
-    twiml.say({ language: 'ko-KR' }, 'QRing을 통해 연결된 전화입니다.');
+    twiml.say({ language: 'ko-KR' }, '큐링을 통해 연결된 전화입니다.');
   }
   res.type('text/xml');
   res.send(twiml.toString());
