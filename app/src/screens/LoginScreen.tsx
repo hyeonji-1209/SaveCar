@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useAuth } from '../contexts/AuthContext';
 import { login, register } from '../services/api';
+import { formatPhone } from '../utils/formatPhone';
 
 export default function LoginScreen({ navigation }: any) {
   const { signIn } = useAuth();
@@ -20,13 +21,6 @@ export default function LoginScreen({ navigation }: any) {
   const [isRegister, setIsRegister] = useState(false);
   const [loading, setLoading] = useState(false);
   const [agreed, setAgreed] = useState(false);
-
-  const formatPhone = (text: string) => {
-    const nums = text.replace(/[^0-9]/g, '').slice(0, 11);
-    if (nums.length <= 3) return nums;
-    if (nums.length <= 7) return `${nums.slice(0, 3)}-${nums.slice(3)}`;
-    return `${nums.slice(0, 3)}-${nums.slice(3, 7)}-${nums.slice(7)}`;
-  };
 
   const handleSubmit = async () => {
     if (!phone || !password) {

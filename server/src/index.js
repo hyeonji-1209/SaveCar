@@ -52,7 +52,7 @@ app.post('/webhook/twilio/recording', require('./routes/recordingWebhook'));
 // Visitor caller page: /q/:token (rate limited)
 const qrRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000, // 15분
-  max: 30, // IP당 15분에 30회
+  max: 10, // IP당 15분에 10회
   standardHeaders: true,
   legacyHeaders: false,
   message: 'Too many requests. Please try again later.',

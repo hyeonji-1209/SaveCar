@@ -29,6 +29,7 @@ import {
   getRecordingUrl,
   blockNumber,
   blockByIp,
+  getBlockedNumbers,
 } from '../services/api';
 import type { QR } from '../utils/types';
 
@@ -66,6 +67,8 @@ export default function HistoryScreen() {
   const [reportTarget, setReportTarget] = useState<CallLog | null>(null);
   const [reportReason, setReportReason] = useState<string | null>(null);
   const [reportCustom, setReportCustom] = useState('');
+  const [blockedSet, setBlockedSet] = useState<Set<string>>(new Set());
+  const [reportedIds, setReportedIds] = useState<Set<number>>(new Set());
 
   const stopPlayback = async () => {
     if (soundRef.current) {
@@ -110,11 +113,24 @@ export default function HistoryScreen() {
     useCallback(() => {
       fetchQRs();
       fetchCalls();
+      fetchBlocked();
     }, [])
   );
 
   const fetchQRs = async () => {
     try { const data = await getMyQRs(); setQrs(data.qrs); } catch (err) { console.error(err); }
+  };
+
+  const fetchBlocked = async () => {
+    try {
+      const data = await getBlockedNumbers();
+      const set = new Set<string>();
+      data.blocked.forEach((b: any) => {
+        if (b.phone_number) set.add(b.phone_number);
+        if (b.ip_address) set.add(b.ip_address);
+      });
+      setBlockedSet(set);
+    } catch {}
   };
 
   const fetchCalls = async (qrId?: number | null) => {
@@ -198,6 +214,7 @@ export default function HistoryScreen() {
               } else {
                 await blockNumber(call.qr_id, target);
               }
+              setBlockedSet(prev => new Set(prev).add(target));
               Alert.alert('완료', '차단되었습니다.');
             } catch {
               Alert.alert('오류', '차단에 실패했습니다.');
@@ -216,7 +233,7 @@ export default function HistoryScreen() {
     setReportCustom('');
   };
 
-  const submitReport = () => {
+  const submitReport = async () => {
     if (!reportTarget || !reportReason) return;
     const reason = reportReason === '기타' ? (reportCustom.trim() || '기타') : reportReason;
     const caller = reportTarget.caller_type === 'web' ? `웹 발신 (IP: ${reportTarget.caller_ip})` : reportTarget.caller_number;
@@ -225,8 +242,25 @@ export default function HistoryScreen() {
     const body = encodeURIComponent(
       `신고 사유: ${reason}\n발신자: ${caller}\n통화 일시: ${date}\nQR: ${reportTarget.qr_label}\n통화 ID: ${reportTarget.id}\n\n추가 설명:\n`
     );
+
+    // 자동 차단
+    try {
+      const isWeb = reportTarget.caller_type === 'web';
+      const target = isWeb ? reportTarget.caller_ip : reportTarget.caller_number;
+      if (target) {
+        if (isWeb) {
+          await blockByIp(reportTarget.qr_id, target);
+        } else {
+          await blockNumber(reportTarget.qr_id, target);
+        }
+        setBlockedSet(prev => new Set(prev).add(target));
+      }
+    } catch {}
+
+    setReportedIds(prev => new Set(prev).add(reportTarget.id));
     Linking.openURL(`mailto:cubby9739@gmail.com?subject=${subject}&body=${body}`);
     setReportTarget(null);
+    Alert.alert('신고 및 차단 완료', '해당 발신자가 차단되었으며, 이메일로 신고 내용을 전송해주세요.');
   };
 
   const showImageOptions = (callId: number) => {
@@ -267,7 +301,16 @@ export default function HistoryScreen() {
     setSelectedQrId(qrId); fetchCalls(qrId);
   };
 
-  const renderItem = ({ item }: { item: CallLog }) => (
+  const isBlocked = (item: CallLog) => {
+    if (item.caller_type === 'web') return blockedSet.has(item.caller_ip || '');
+    return blockedSet.has(item.caller_number);
+  };
+
+  const renderItem = ({ item }: { item: CallLog }) => {
+    const blocked = isBlocked(item);
+    const reported = reportedIds.has(item.id);
+
+    return (
     <View style={styles.card}>
       <View style={styles.cardHeader}>
         <View style={styles.callerRow}>
@@ -277,6 +320,8 @@ export default function HistoryScreen() {
               : item.caller_number}
           </Text>
           {item.qr_label && <Text style={styles.qrTag}>{item.qr_label}</Text>}
+          {blocked && <Text style={styles.blockedTag}>차단됨</Text>}
+          {reported && <Text style={styles.reportedTag}>신고됨</Text>}
         </View>
         <Text style={styles.date}>{formatDate(item.called_at)}</Text>
       </View>
@@ -378,6 +423,7 @@ export default function HistoryScreen() {
       )}
     </View>
   );
+  };
 
   if (loading) {
     return <View style={styles.center}><ActivityIndicator size="large" color="#1a73e8" /></View>;
@@ -499,6 +545,14 @@ const styles = StyleSheet.create({
   qrTag: {
     fontSize: 11, color: '#1a73e8', fontWeight: '600',
     backgroundColor: '#e8f0fe', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4, overflow: 'hidden',
+  },
+  blockedTag: {
+    fontSize: 11, color: '#dc2626', fontWeight: '600',
+    backgroundColor: '#fef2f2', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4, overflow: 'hidden',
+  },
+  reportedTag: {
+    fontSize: 11, color: '#b45309', fontWeight: '600',
+    backgroundColor: '#fffbeb', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4, overflow: 'hidden',
   },
   date: { fontSize: 12, color: '#c0c0c0', marginTop: 2 },
   location: { fontSize: 13, color: '#888', marginBottom: 6 },

@@ -11,6 +11,7 @@ import {
   Modal,
   Platform,
   Linking,
+  ScrollView,
 } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import ViewShot from 'react-native-view-shot';
@@ -34,6 +35,7 @@ export default function HomeScreen() {
   const [selectedQR, setSelectedQR] = useState<QR | null>(null);
   const [showRenameModal, setShowRenameModal] = useState(false);
   const [renameText, setRenameText] = useState('');
+  const [renameQRId, setRenameQRId] = useState<number | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [addLabelText, setAddLabelText] = useState('');
   const [adding, setAdding] = useState(false);
@@ -125,11 +127,11 @@ export default function HomeScreen() {
   };
 
   const handleRename = async () => {
-    if (!renameText.trim() || !selectedQR) return;
+    if (!renameText.trim() || !renameQRId) return;
     try {
-      await updateQRLabel(selectedQR.id, renameText.trim());
+      await updateQRLabel(renameQRId, renameText.trim());
       setShowRenameModal(false);
-      setSelectedQR(null);
+      setRenameQRId(null);
       await fetchQRs();
     } catch (err) {
       Alert.alert('오류', '위치 변경에 실패했습니다.');
@@ -341,6 +343,11 @@ export default function HomeScreen() {
       {/* Detail Modal */}
       <Modal visible={!!selectedQR} transparent animationType="fade">
         <View style={styles.overlay}>
+          <ScrollView
+            contentContainerStyle={styles.detailScrollContent}
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+          >
           <View style={styles.detailSheet}>
             {selectedQR && (
               <>
@@ -396,7 +403,10 @@ export default function HomeScreen() {
                     style={styles.actionBtnSub}
                     onPress={() => {
                       setRenameText(selectedQR.label);
-                      setShowRenameModal(true);
+                      setRenameQRId(selectedQR.id);
+                      setSelectedQR(null);
+                      setShowCustomize(false);
+                      setTimeout(() => setShowRenameModal(true), 300);
                     }}
                   >
                     <Text style={styles.actionBtnSubText}>위치 변경</Text>
@@ -477,6 +487,7 @@ export default function HomeScreen() {
               </>
             )}
           </View>
+          </ScrollView>
         </View>
       </Modal>
     </View>
@@ -530,8 +541,11 @@ const styles = StyleSheet.create({
   sheetConfirmText: { color: '#fff', fontSize: 15, fontWeight: '700' },
 
   // Detail
+  detailScrollContent: {
+    flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 20,
+  },
   detailSheet: {
-    backgroundColor: '#fff', borderRadius: 14, padding: 28, width: '90%', alignItems: 'center',
+    backgroundColor: '#fff', borderRadius: 14, padding: 28, width: '100%', alignItems: 'center',
   },
   detailLabel: { fontSize: 20, fontWeight: '700', color: '#1a1a1a', marginBottom: 18 },
   detailQR: { padding: 20, backgroundColor: 'transparent', borderRadius: 12, alignItems: 'center' },
@@ -557,8 +571,8 @@ const styles = StyleSheet.create({
   },
   centerTextSmall: {
     fontSize: 12, fontWeight: '900',
-    paddingHorizontal: 3, paddingVertical: 1,
-    textShadowColor: '#fff', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 4,
+    paddingHorizontal: 4, paddingVertical: 2,
+    backgroundColor: '#fff', borderRadius: 3, overflow: 'hidden',
   },
 
   // Center text overlay (detail)
@@ -567,9 +581,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center',
   },
   centerText: {
-    fontSize: 28, fontWeight: '900',
-    paddingHorizontal: 6, paddingVertical: 2,
-    textShadowColor: '#fff', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 6,
+    fontSize: 24, fontWeight: '700', letterSpacing: 1,
+    paddingHorizontal: 5, paddingVertical: 2,
+    backgroundColor: '#fff', borderRadius: 4, overflow: 'hidden',
   },
 
   // Customize section

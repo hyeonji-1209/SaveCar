@@ -92,8 +92,6 @@ function startCall() {
   device.connect({ params: { token: token } }).then(function(call) {
     activeCall = call;
 
-    call.on('ringing', function() {});
-
     call.on('accept', function() {
       showScreen('connected');
       startTimer();

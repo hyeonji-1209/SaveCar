@@ -35,7 +35,10 @@ router.get('/orders', auth, async (req, res) => {
     // 각 주문의 아이템 목록 조회
     for (const order of orders) {
       const [items] = await pool.execute(
-        'SELECT qr_id, size, quantity FROM sticker_order_items WHERE order_id = ?',
+        `SELECT soi.qr_id, soi.size, soi.quantity, qr.label AS qr_label
+         FROM sticker_order_items soi
+         LEFT JOIN qr_codes qr ON soi.qr_id = qr.id
+         WHERE soi.order_id = ?`,
         [order.id]
       );
       order.items = items;

@@ -18,6 +18,7 @@ import type { PurchasesPackage } from 'react-native-purchases';
 import { getMyQRs, getStickerFreeStatus, createStickerOrder } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import type { QR } from '../utils/types';
+import { formatPhone } from '../utils/formatPhone';
 
 const SIZES = [
   { key: 'small', label: '소형', dim: '5x5cm' },
@@ -65,13 +66,9 @@ export default function StickerOrderScreen() {
   const [rcPackages, setRcPackages] = useState<PurchasesPackage[]>([]);
 
   const [recipientName, setRecipientName] = useState('');
-  const [recipientPhone, setRecipientPhone] = useState(() => {
-    if (!phoneNumber) return '';
-    const d = phoneNumber.replace(/[^0-9]/g, '');
-    if (d.length > 7) return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
-    if (d.length > 3) return `${d.slice(0, 3)}-${d.slice(3)}`;
-    return d;
-  });
+  const [recipientPhone, setRecipientPhone] = useState(() =>
+    phoneNumber ? formatPhone(phoneNumber) : ''
+  );
   const [zipCode, setZipCode] = useState('');
   const [address, setAddress] = useState('');
   const [addressDetail, setAddressDetail] = useState('');
@@ -445,16 +442,7 @@ export default function StickerOrderScreen() {
                 placeholderTextColor="#bbb"
                 keyboardType="phone-pad"
                 value={recipientPhone}
-                onChangeText={(text) => {
-                  const digits = text.replace(/[^0-9]/g, '').substring(0, 11);
-                  let formatted = digits;
-                  if (digits.length > 3 && digits.length <= 7) {
-                    formatted = `${digits.slice(0, 3)}-${digits.slice(3)}`;
-                  } else if (digits.length > 7) {
-                    formatted = `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
-                  }
-                  setRecipientPhone(formatted);
-                }}
+                onChangeText={(text) => setRecipientPhone(formatPhone(text))}
                 maxLength={13}
                 onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 300)}
               />

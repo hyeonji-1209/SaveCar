@@ -251,7 +251,7 @@ function renderOrders() {
       '<td class="col-addr">' + addr + '</td>' +
       '<td style="white-space:nowrap">' +
         (next ? '<button class="action-btn" onclick="updateStatus(' + o.id + ',\'' + next + '\')">' + statusLabels[next] + '</button>' : '') +
-        (hasQR ? ' <button class="qr-btn" style="margin-top:0;margin-left:4px" onclick="showQR(' + o.id + ')">' + (o.qr_downloaded_at ? 'QR' : 'QR') + '</button>' : '') +
+        (hasQR ? ' <button class="qr-btn" style="margin-top:0;margin-left:4px" onclick="showQR(' + o.id + ')">' + 'QR' + '</button>' : '') +
       '</td>' +
     '</tr>';
   }).join('');

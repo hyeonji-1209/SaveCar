@@ -136,11 +136,8 @@ export const blockByIp = (qrId: number, ipAddress: string) =>
     body: JSON.stringify({ qr_id: qrId, ip_address: ipAddress, block_type: 'ip' }),
   });
 
-export const unblockNumber = (blockId: number) =>
-  request(`/block/${blockId}`, { method: 'DELETE' });
-
-export const getBlockedNumbers = (qrId?: number) =>
-  request(qrId ? `/block?qr_id=${qrId}` : '/block');
+export const getBlockedNumbers = () =>
+  request('/block');
 
 // Account
 export const deleteAccount = () =>

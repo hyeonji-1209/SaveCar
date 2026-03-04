@@ -16,6 +16,9 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.qring.app",
       "buildNumber": "1",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
       "infoPlist": {
         "NSCameraUsageDescription": "사진 촬영을 위해 카메라 접근 권한이 필요합니다.",
         "NSPhotoLibraryUsageDescription": "QR 코드 저장 및 사진 첨부를 위해 사진 라이브러리 접근 권한이 필요합니다.",
@@ -26,7 +29,7 @@
     },
     "android": {
       "package": "com.qring.app",
-      "versionCode": 27
+      "versionCode": 29
     },
     "web": {
       "favicon": "./assets/qring-logo.png"
