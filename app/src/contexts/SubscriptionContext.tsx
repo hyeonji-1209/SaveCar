@@ -1,7 +1,11 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { Platform } from 'react-native';
 import Purchases, { CustomerInfo, PurchasesPackage } from 'react-native-purchases';
 
-const REVENUECAT_API_KEY = 'goog_YxDBTcqZszLrHRdsQwifbDrQWoI';
+const REVENUECAT_API_KEY = Platform.select({
+  ios: 'appl_mPilHtPcusjKQImNbFyPyZJSzRg',
+  android: 'goog_YxDBTcqZszLrHRdsQwifbDrQWoI',
+})!;
 const ENTITLEMENT_ID = 'premium';
 
 interface PurchaseResult {

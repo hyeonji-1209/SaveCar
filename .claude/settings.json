@@ -55,7 +55,9 @@
       "Bash(open /Users/dev_hyeonji/Desktop)",
       "Bash(LANG=en_US.UTF-8 pod install --repo-update)",
       "Bash(open /Users/dev_hyeonji/private/SaveCar/app/ios/QRing.xcworkspace)",
-      "Bash(sips -g pixelWidth -g pixelHeight /Users/dev_hyeonji/Desktop/android_screenshot_1.png)"
+      "Bash(sips -g pixelWidth -g pixelHeight /Users/dev_hyeonji/Desktop/android_screenshot_1.png)",
+      "Bash(scp -i /Users/dev_hyeonji/private/SaveCar/server/qring-key.pem /tmp/terms.html ubuntu@43.203.54.92:/tmp/terms.html)",
+      "Bash(scp -i /Users/dev_hyeonji/private/SaveCar/server/qring-key.pem /Users/dev_hyeonji/private/SaveCar/server/src/index.js ubuntu@43.203.54.92:/home/ubuntu/qring-server/src/index.js)"
     ]
   }
 }

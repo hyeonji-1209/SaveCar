@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, Text, View, StyleSheet } from 'react-native';
+import { ScrollView, Text, View, StyleSheet, Platform } from 'react-native';
 
 export default function TermsScreen() {
   return (
@@ -24,7 +24,7 @@ export default function TermsScreen() {
       <Text style={styles.heading}>제3조 (이용 요금)</Text>
       <Text style={styles.body}>
         - 서비스 이용료: 월 $1.99 (자동 갱신){'\n'}
-        - 결제는 Apple App Store 또는 Google Play를 통해 처리됩니다.{'\n'}
+        - 결제는 {Platform.OS === 'ios' ? 'Apple App Store' : 'Google Play'}를 통해 처리됩니다.{'\n'}
         - 구독은 현재 결제 기간 종료 최소 24시간 전에 자동 갱신이 해제되지 않으면 자동으로 갱신됩니다.{'\n'}
         - 구독 관리 및 해지는 기기의 설정 > 구독에서 가능합니다.{'\n'}
         - 태그 주문은 인앱 결제로 처리되며, 첫 1개는 무료로 제공됩니다.

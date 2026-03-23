@@ -134,7 +134,7 @@ export default function PaywallScreen() {
         <Text style={styles.terms}>
           {priceText}/월 정기결제이며, 현재 기간 종료{'\n'}
           24시간 전에 해지하지 않으면 자동 갱신됩니다.{'\n'}
-          결제 해지는 Play Store {'>'} 구독에서 가능합니다.
+          결제 해지는 {Platform.OS === 'ios' ? '설정 > 구독' : 'Play Store > 구독'}에서 가능합니다.
         </Text>
       </View>
     </View>

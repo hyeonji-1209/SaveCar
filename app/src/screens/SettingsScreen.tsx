@@ -76,7 +76,11 @@ export default function SettingsScreen() {
           <View>
             <Text style={styles.label}>구독 해지</Text>
             <Text style={styles.hint}>앱 삭제만으로는 구독이 해지되지 않습니다</Text>
-            <Text style={styles.hint}>플레이스토어 {'>'} 결제 및 구독에서 직접 취소해주세요</Text>
+            <Text style={styles.hint}>
+              {Platform.OS === 'ios'
+                ? '설정 > 구독에서 직접 취소해주세요'
+                : '플레이스토어 > 결제 및 구독에서 직접 취소해주세요'}
+            </Text>
           </View>
           <Text style={styles.arrow}>›</Text>
         </TouchableOpacity>
